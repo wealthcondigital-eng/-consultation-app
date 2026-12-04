@@ -144,7 +144,8 @@ class _Body extends StatelessWidget {
           sizing.screenPaddingH,
           sizing.spacingXs,
           sizing.screenPaddingH,
-          sizing.spacingXxl,
+          // Clear of the glass nav bar the list scrolls under.
+          sizing.spacingXxl + MediaQuery.paddingOf(context).bottom,
         ),
         itemCount: patients.length + (controller.errorMessage == null ? 0 : 1),
         separatorBuilder: (context, _) => SizedBox(height: sizing.spacingSm),

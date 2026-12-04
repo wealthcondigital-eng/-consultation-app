@@ -404,11 +404,16 @@ void main() {
     ) async {
       await _openHome(tester, const Size(402, 874));
 
-      await _scrollTo(tester, find.text('By speciality'));
+      // Measured from the cards' side: the speciality grid is tall enough
+      // that scrolling its heading into view recycles the cards above.
+      await _scrollTo(tester, find.text('Video consultation'));
       final cards = tester.getTopLeft(find.text('Video consultation')).dy;
-      final speciality = tester.getTopLeft(find.text('By speciality')).dy;
+      final speciality = tester
+          .getTopLeft(find.text('By speciality', skipOffstage: false))
+          .dy;
       expect(speciality, greaterThan(cards));
       // And the last consultation comes after it.
+      await _scrollTo(tester, find.text('By speciality'));
       await _scrollTo(tester, find.text('Last consultation'));
       final speciality2 = tester.getTopLeft(find.text('By speciality')).dy;
       final last = tester.getTopLeft(find.text('Last consultation')).dy;

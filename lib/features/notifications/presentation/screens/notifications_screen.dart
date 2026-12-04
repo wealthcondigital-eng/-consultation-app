@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -15,14 +13,13 @@ import '../../domain/entities/app_notification.dart';
 import '../controllers/notifications_controller.dart';
 import '../../../../core/l10n/tr.dart';
 
-/// Everything the app has told this user, newest first — drawn as a **pulse
-/// timeline**.
+/// Everything the app has told this user, newest first.
 ///
-/// A heartbeat strip at the top carries the unread count; below it a single
-/// spine runs down the page, and every message is a beat on it: a node in the
-/// colour of its kind, and the words beside it. Days are markers on the spine
-/// itself rather than headings across the page, so the list reads as one
-/// continuous record of care instead of a stack of cards.
+/// A short summary, a filter between everything and only what is new, and the
+/// messages grouped by day — each day one rounded card with a row per message,
+/// the way a phone's own settings and inbox lists read. Every row carries its
+/// kind twice over, as a coloured icon tile and a small label, so a booking and
+/// a reminder can be told apart without reading either.
 ///
 /// The list only shows messages. Tapping one marks it read and goes nowhere.
 class NotificationsScreen extends StatefulWidget {
@@ -35,6 +32,9 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   late final NotificationsController _controller =
       sl<NotificationsController>();
+
+  /// Only unread messages, when true.
+  bool _unreadOnly = false;
 
   @override
   void initState() {
@@ -64,11 +64,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           builder: (context, _) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const AppTopBar(
+              AppTopBar(
                 title: 'Notifications',
                 variant: AppTopBarVariant.outlined,
+                trailing: _controller.hasUnread
+                    ? _ReadAllButton(onTap: _controller.markAllRead)
+                    : null,
               ),
-              Expanded(child: _Body(controller: _controller)),
+              Expanded(
+                child: _Body(
+                  controller: _controller,
+                  unreadOnly: _unreadOnly,
+                  onFilter: (value) => setState(() => _unreadOnly = value),
+                ),
+              ),
             ],
           ),
         ),
@@ -78,9 +87,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.controller});
+  const _Body({
+    required this.controller,
+    required this.unreadOnly,
+    required this.onFilter,
+  });
 
   final NotificationsController controller;
+  final bool unreadOnly;
+  final ValueChanged<bool> onFilter;
 
   @override
   Widget build(BuildContext context) {
@@ -110,49 +125,77 @@ class _Body extends StatelessWidget {
       );
     }
 
-    final notifications = controller.notifications;
-    final now = DateTime.now();
+    final all = controller.notifications;
+    final shown = unreadOnly ? all.where((n) => !n.isRead).toList() : all;
+    final groups = _groupByDay(shown, DateTime.now());
 
     return AppRefreshIndicator(
       onRefresh: controller.load,
-      child: ListView.builder(
+      child: ListView(
         padding: EdgeInsets.fromLTRB(
           sizing.screenPaddingH,
-          sizing.spacingMd,
+          sizing.spacingXs,
           sizing.screenPaddingH,
-          sizing.spacingXxl,
+          sizing.spacingXxl + MediaQuery.paddingOf(context).bottom,
         ),
-        itemCount: notifications.length + 1,
-        itemBuilder: (context, index) {
-          if (index == 0) {
-            return Padding(
-              padding: EdgeInsets.only(bottom: sizing.spacingLg),
-              child: _PulseHeader(
-                unread: controller.unreadCount,
-                total: notifications.length,
-                onMarkAllRead: controller.hasUnread
-                    ? controller.markAllRead
-                    : null,
+        children: [
+          _Summary(unread: controller.unreadCount, total: all.length),
+          SizedBox(height: sizing.spacingMd),
+          Row(
+            children: [
+              _FilterChip(
+                label: tr('All'),
+                count: all.length,
+                selected: !unreadOnly,
+                onTap: () => onFilter(false),
               ),
-            );
-          }
-
-          final i = index - 1;
-          final notification = notifications[i];
-          final day = _dayOf(notification.sortKey, now);
-          final startsDay =
-              i == 0 || _dayOf(notifications[i - 1].sortKey, now) != day;
-
-          return _Beat(
-            notification: notification,
-            dayMarker: startsDay ? day : null,
-            isFirst: i == 0,
-            isLast: i == notifications.length - 1,
-            onTap: () => controller.open(notification),
-          );
-        },
+              SizedBox(width: sizing.spacingXs),
+              _FilterChip(
+                label: tr('Unread'),
+                count: controller.unreadCount,
+                selected: unreadOnly,
+                onTap: () => onFilter(true),
+              ),
+            ],
+          ),
+          SizedBox(height: sizing.spacingMd),
+          if (shown.isEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: sizing.spacingXl),
+              child: const AppEmptyState(
+                icon: Icons.done_all_rounded,
+                title: 'You’re all caught up',
+                message: 'New messages will show up here.',
+              ),
+            )
+          else
+            for (final group in groups) ...[
+              _DayLabel(label: group.$1),
+              _DayCard(notifications: group.$2, onOpen: controller.open),
+              SizedBox(height: sizing.spacingLg),
+            ],
+        ],
       ),
     );
+  }
+
+  /// Consecutive runs of the same day, in list order.
+  static List<(String, List<AppNotification>)> _groupByDay(
+    List<AppNotification> notifications,
+    DateTime now,
+  ) {
+    final groups = <(String, List<AppNotification>)>[];
+
+    for (final notification in notifications) {
+      final day = _dayOf(notification.sortKey, now);
+      if (groups.isNotEmpty && groups.last.$1 == day) {
+        groups.last.$2.add(notification);
+      } else {
+        groups.add((day, [notification]));
+      }
+    }
+
+    return groups;
   }
 
   static String _dayOf(DateTime at, DateTime now) {
@@ -164,151 +207,120 @@ class _Body extends StatelessWidget {
   }
 }
 
-/// The heartbeat strip: how many messages are new, over a live ECG trace.
-class _PulseHeader extends StatefulWidget {
-  const _PulseHeader({
-    required this.unread,
-    required this.total,
-    required this.onMarkAllRead,
-  });
+/// `✓✓ Read all`, in the top bar.
+class _ReadAllButton extends StatelessWidget {
+  const _ReadAllButton({required this.onTap});
 
-  final int unread;
-  final int total;
-  final VoidCallback? onMarkAllRead;
-
-  @override
-  State<_PulseHeader> createState() => _PulseHeaderState();
-}
-
-class _PulseHeaderState extends State<_PulseHeader>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _beat = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2200),
-  );
-
-  int _sweeps = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    // A few sweeps when the screen opens, then still — a trace that never
-    // stops is a distraction, and a battery cost for nothing.
-    _beat.addStatusListener((status) {
-      if (status == AnimationStatus.completed && ++_sweeps < 3) {
-        _beat.forward(from: 0);
-      }
-    });
-    _beat.forward();
-  }
-
-  @override
-  void dispose() {
-    _beat.dispose();
-    super.dispose();
-  }
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
-    final hasNew = widget.unread > 0;
+    final radius = BorderRadius.circular(sizing.radiusPill);
+
+    return Material(
+      color: AppColors.primarySurface,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: sizing.spacingSm,
+            vertical: sizing.spacingXs,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.done_all_rounded,
+                size: sizing.iconXs,
+                color: AppColors.primary,
+              ),
+              SizedBox(width: sizing.spacingXxs),
+              Text(
+                tr('Read all'),
+                style: sizing.text.metaLabel.copyWith(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How many are new, on a slim brand card.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.unread, required this.total});
+
+  final int unread;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final hasNew = unread > 0;
 
     return Container(
       padding: EdgeInsets.all(sizing.cardPadding),
       decoration: BoxDecoration(
         gradient: AppColors.brandSweep,
         borderRadius: BorderRadius.circular(sizing.radiusXl),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                '${widget.unread}',
-                style: sizing.text.screenTitle.copyWith(
-                  color: AppColors.onBrand,
-                  fontSize: sizing.sp(40),
-                  height: 1,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              SizedBox(width: sizing.spacingXs),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: sizing.r(4)),
-                  child: Text(
-                    hasNew
-                        ? (widget.unread == 1
-                              ? tr('new update\nof {total} in your care feed', {
-                                  'total': widget.total,
-                                })
-                              : tr(
-                                  'new updates\nof {total} in your care feed',
-                                  {'total': widget.total},
-                                ))
-                        : tr(
-                            'You’re all caught up\n{total} in your care feed',
-                            {'total': widget.total},
-                          ),
-                    style: sizing.text.metaLabel.copyWith(
-                      color: AppColors.onBrandMuted,
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                    ),
-                  ),
-                ),
-              ),
-              if (widget.onMarkAllRead case final onTap?)
-                Material(
-                  color: AppColors.onBrandSurface,
-                  borderRadius: BorderRadius.circular(sizing.radiusPill),
-                  child: InkWell(
-                    onTap: onTap,
-                    borderRadius: BorderRadius.circular(sizing.radiusPill),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: sizing.spacingSm,
-                        vertical: sizing.spacingXxs + 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.done_all_rounded,
-                            size: sizing.iconXs,
-                            color: AppColors.onBrand,
-                          ),
-                          SizedBox(width: sizing.spacingXxs),
-                          Text(
-                            tr('Read all'),
-                            style: sizing.text.metaLabel.copyWith(
-                              color: AppColors.onBrand,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
-          SizedBox(height: sizing.spacingSm),
-          SizedBox(
-            height: sizing.r(34),
-            width: double.infinity,
-            child: AnimatedBuilder(
-              animation: _beat,
-              builder: (context, _) => CustomPaint(
-                painter: _EcgPainter(
-                  progress: _beat.value,
-                  // Flat-lines when there is nothing new — the same trace,
-                  // quieter.
-                  amplitude: hasNew ? 1 : 0.35,
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: sizing.r(48),
+            height: sizing.r(48),
+            decoration: BoxDecoration(
+              color: AppColors.onBrandSurface,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.onBrandBorder),
+            ),
+            child: Icon(
+              hasNew
+                  ? Icons.notifications_active_rounded
+                  : Icons.notifications_none_rounded,
+              color: AppColors.onBrand,
+              size: sizing.iconMd,
+            ),
+          ),
+          SizedBox(width: sizing.spacingSm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasNew
+                      ? (unread == 1
+                            ? tr('1 new update')
+                            : tr('{count} new updates', {'count': unread}))
+                      : tr('You’re all caught up'),
+                  style: sizing.text.cardTitle.copyWith(
+                    color: AppColors.onBrand,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
+                SizedBox(height: sizing.r(2)),
+                Text(
+                  tr('{total} in your care feed', {'total': total}),
+                  style: sizing.text.metaLabel.copyWith(
+                    color: AppColors.onBrandMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -317,97 +329,173 @@ class _PulseHeaderState extends State<_PulseHeader>
   }
 }
 
-/// A heartbeat trace with a bright head sweeping across it.
-class _EcgPainter extends CustomPainter {
-  const _EcgPainter({required this.progress, required this.amplitude});
-
-  final double progress;
-  final double amplitude;
-
-  /// One beat as (x, y) in a unit box — baseline, P wave, QRS spike, T wave.
-  static const _beat = [
-    Offset(0, 0.5),
-    Offset(0.18, 0.5),
-    Offset(0.24, 0.42),
-    Offset(0.30, 0.5),
-    Offset(0.38, 0.5),
-    Offset(0.42, 0.62),
-    Offset(0.47, 0.04),
-    Offset(0.52, 0.86),
-    Offset(0.56, 0.5),
-    Offset(0.68, 0.5),
-    Offset(0.76, 0.36),
-    Offset(0.84, 0.5),
-    Offset(1, 0.5),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const beats = 3;
-    final beatWidth = size.width / beats;
-    final path = Path();
-
-    for (var b = 0; b < beats; b++) {
-      for (final point in _beat) {
-        final x = b * beatWidth + point.dx * beatWidth;
-        final y = size.height / 2 + (point.dy - 0.5) * size.height * amplitude;
-        if (b == 0 && point == _beat.first) {
-          path.moveTo(x, y);
-        } else {
-          path.lineTo(x, y);
-        }
-      }
-    }
-
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = Colors.white.withValues(alpha: 0.28)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..strokeJoin = StrokeJoin.round,
-    );
-
-    // The bright head: the trace lit up just behind the sweep.
-    final head = progress * size.width;
-    final tail = math.max(0.0, head - size.width * 0.35);
-    canvas.save();
-    canvas.clipRect(Rect.fromLTRB(tail, 0, head, size.height));
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = LinearGradient(
-          colors: [Colors.white.withValues(alpha: 0), Colors.white],
-        ).createShader(Rect.fromLTRB(tail, 0, head, size.height))
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_EcgPainter old) =>
-      old.progress != progress || old.amplitude != amplitude;
-}
-
-/// One notification: a node on the spine, and its words beside it.
-class _Beat extends StatelessWidget {
-  const _Beat({
-    required this.notification,
-    required this.dayMarker,
-    required this.isFirst,
-    required this.isLast,
+/// `All 4` / `Unread 2`.
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.count,
+    required this.selected,
     required this.onTap,
   });
 
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final radius = BorderRadius.circular(sizing.radiusPill);
+    final foreground = selected ? AppColors.onBrand : AppColors.textSecondary;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppColors.primary : AppColors.surface,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          borderRadius: radius,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: EdgeInsets.symmetric(
+              horizontal: sizing.spacingSm + 2,
+              vertical: sizing.spacingXs,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: selected ? AppColors.primary : AppColors.border,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: sizing.text.metaLabel.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(width: sizing.spacingXxs + 2),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: sizing.r(7),
+                    vertical: sizing.r(1),
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? AppColors.onBrandSurface
+                        : AppColors.surfaceMuted,
+                    borderRadius: radius,
+                  ),
+                  child: Text(
+                    '$count',
+                    style: sizing.text.metaLabel.copyWith(
+                      color: foreground,
+                      fontWeight: FontWeight.w800,
+                      fontSize: sizing.sp(11),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// `TODAY`, above its card.
+class _DayLabel extends StatelessWidget {
+  const _DayLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(sizing.spacingXxs, 0, 0, sizing.spacingXs),
+      child: Text(
+        label.toUpperCase(),
+        style: sizing.text.metaLabel.copyWith(
+          color: AppColors.textTertiary,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+/// One day's messages, as one rounded card with a row each.
+class _DayCard extends StatelessWidget {
+  const _DayCard({required this.notifications, required this.onOpen});
+
+  final List<AppNotification> notifications;
+  final ValueChanged<AppNotification> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final radius = BorderRadius.circular(sizing.radiusLg);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: radius,
+        border: Border.all(width: sizing.hairline, color: AppColors.border),
+        boxShadow: AppColors.isDark
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x0D0C2B2D),
+                  blurRadius: 12,
+                  offset: Offset(0, 4),
+                ),
+              ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < notifications.length; i++) ...[
+            if (i > 0)
+              // Inset past the icon tile, so the rows read as one list.
+              Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: sizing.cardPadding + sizing.r(44) + sizing.spacingSm,
+                ),
+                child: Divider(
+                  height: sizing.hairline,
+                  thickness: sizing.hairline,
+                  color: AppColors.border,
+                ),
+              ),
+            _Row(
+              notification: notifications[i],
+              onTap: () => onOpen(notifications[i]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One message: its kind as a tile, then what it says.
+class _Row extends StatelessWidget {
+  const _Row({required this.notification, required this.onTap});
+
   final AppNotification notification;
-
-  /// Set on the first notification of a day: drawn as a tag on the spine.
-  final String? dayMarker;
-
-  final bool isFirst;
-  final bool isLast;
   final VoidCallback onTap;
 
   (IconData, Color, Color, String) get _look => switch (notification.kind) {
@@ -442,249 +530,127 @@ class _Beat extends StatelessWidget {
     final sizing = context.sizing;
     final (icon, tone, toneSurface, kindLabel) = _look;
     final unread = !notification.isRead;
-    final node = sizing.r(34);
-    final rail = node + sizing.spacingSm * 2;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (dayMarker case final day?)
-          _DayMarker(label: day, rail: rail, isFirst: isFirst),
-        IntrinsicHeight(
+    return Material(
+      // New messages sit on a faint wash of their own colour; read ones are
+      // plain, so the eye goes to what has not been seen.
+      color: unread
+          ? tone.withValues(alpha: AppColors.isDark ? 0.10 : 0.05)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: unread ? onTap : null,
+        child: Padding(
+          padding: EdgeInsets.all(sizing.cardPadding),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // The spine, and this beat's node on it.
-              SizedBox(
-                width: rail,
-                child: Stack(
-                  alignment: Alignment.topCenter,
+              Container(
+                width: sizing.r(44),
+                height: sizing.r(44),
+                decoration: BoxDecoration(
+                  color: unread ? tone : toneSurface,
+                  borderRadius: BorderRadius.circular(sizing.r(14)),
+                  boxShadow: unread
+                      ? [
+                          BoxShadow(
+                            color: tone.withValues(alpha: 0.30),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Icon(
+                  icon,
+                  size: sizing.iconSm,
+                  color: unread ? Colors.white : tone,
+                ),
+              ),
+              SizedBox(width: sizing.spacingSm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Positioned(
-                      top: 0,
-                      bottom: isLast ? null : 0,
-                      height: isLast ? sizing.spacingMd : null,
-                      child: Container(
-                        width: sizing.r(2),
-                        color: AppColors.border,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              text: tr(kindLabel).toUpperCase(),
+                              style: sizing.text.badgeLabel.copyWith(
+                                color: tone,
+                                fontSize: sizing.sp(10),
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text:
+                                      '  ·  '
+                                      '${AppDateFormat.clockTime(notification.sortKey)}',
+                                  style: sizing.text.metaLabel.copyWith(
+                                    fontSize: sizing.sp(11),
+                                    color: AppColors.textTertiary,
+                                    letterSpacing: 0,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (unread)
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: sizing.r(7),
+                              vertical: sizing.r(2),
+                            ),
+                            decoration: BoxDecoration(
+                              color: tone,
+                              borderRadius: BorderRadius.circular(
+                                sizing.radiusPill,
+                              ),
+                            ),
+                            child: Text(
+                              tr('NEW'),
+                              style: sizing.text.badgeLabel.copyWith(
+                                color: Colors.white,
+                                fontSize: sizing.sp(9),
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    SizedBox(height: sizing.r(4)),
+                    Text(
+                      tr(notification.title),
+                      style: sizing.text.cardTitle.copyWith(
+                        fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+                        color: unread
+                            ? AppColors.textPrimary
+                            : AppColors.textSecondary,
                       ),
                     ),
-                    Padding(
-                      padding: EdgeInsets.only(top: sizing.spacingXs),
-                      child: Container(
-                        width: node,
-                        height: node,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: unread ? tone : toneSurface,
-                          border: Border.all(
-                            color: AppColors.canvas,
-                            width: sizing.r(3),
-                          ),
-                          boxShadow: unread
-                              ? [
-                                  BoxShadow(
-                                    color: tone.withValues(alpha: 0.35),
-                                    blurRadius: sizing.r(10),
-                                    spreadRadius: sizing.r(1),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Icon(
-                          icon,
-                          size: sizing.iconXs,
-                          color: unread ? Colors.white : tone,
-                        ),
+                    SizedBox(height: sizing.r(3)),
+                    Text(
+                      tr(notification.body),
+                      style: sizing.text.cardBody.copyWith(
+                        height: 1.4,
+                        color: unread
+                            ? AppColors.textLabel
+                            : AppColors.textTertiary,
                       ),
                     ),
                   ],
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: sizing.spacingMd),
-                  child: _Message(
-                    notification: notification,
-                    tone: tone,
-                    kindLabel: kindLabel,
-                    onTap: onTap,
-                  ),
-                ),
-              ),
             ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.notification,
-    required this.tone,
-    required this.kindLabel,
-    required this.onTap,
-  });
-
-  final AppNotification notification;
-  final Color tone;
-  final String kindLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-    final unread = !notification.isRead;
-    // A speech-bubble corner pointing back at the node on the spine.
-    final radius = BorderRadius.only(
-      topLeft: Radius.circular(sizing.r(4)),
-      topRight: Radius.circular(sizing.radiusLg),
-      bottomLeft: Radius.circular(sizing.radiusLg),
-      bottomRight: Radius.circular(sizing.radiusLg),
-    );
-
-    return Material(
-      color: unread ? AppColors.surface : Colors.transparent,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: unread ? onTap : null,
-        borderRadius: radius,
-        child: Container(
-          padding: EdgeInsets.all(sizing.spacingSm + 2),
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(
-              width: sizing.hairline,
-              color: unread ? tone.withValues(alpha: 0.45) : AppColors.border,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        text: tr(kindLabel).toUpperCase(),
-                        style: sizing.text.badgeLabel.copyWith(
-                          color: tone,
-                          fontSize: sizing.sp(10),
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
-                        ),
-                        children: [
-                          TextSpan(
-                            text:
-                                '  ·  '
-                                '${AppDateFormat.clockTime(notification.sortKey)}',
-                            style: sizing.text.metaLabel.copyWith(
-                              fontSize: sizing.sp(11),
-                              color: AppColors.textTertiary,
-                              letterSpacing: 0,
-                            ),
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (unread)
-                    Text(
-                      tr('NEW'),
-                      style: sizing.text.badgeLabel.copyWith(
-                        color: tone,
-                        fontSize: sizing.sp(10),
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                ],
-              ),
-              SizedBox(height: sizing.spacingXxs),
-              Text(
-                tr(notification.title),
-                style: sizing.text.cardTitle.copyWith(
-                  fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
-                  color: unread
-                      ? AppColors.textPrimary
-                      : AppColors.textSecondary,
-                ),
-              ),
-              SizedBox(height: sizing.spacingXxs),
-              Text(
-                tr(notification.body),
-                style: sizing.text.cardBody.copyWith(
-                  height: 1.45,
-                  color: unread ? AppColors.textLabel : AppColors.textTertiary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// `TODAY` — a tag sitting on the spine where a new day begins.
-class _DayMarker extends StatelessWidget {
-  const _DayMarker({
-    required this.label,
-    required this.rail,
-    required this.isFirst,
-  });
-
-  final String label;
-  final double rail;
-  final bool isFirst;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return SizedBox(
-      height: sizing.r(30),
-      child: Row(
-        children: [
-          SizedBox(
-            width: rail,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (!isFirst)
-                  Container(width: sizing.r(2), color: AppColors.border),
-                Container(
-                  width: sizing.r(10),
-                  height: sizing.r(10),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.canvas,
-                    border: Border.all(
-                      color: AppColors.textTertiary,
-                      width: sizing.r(2),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            label.toUpperCase(),
-            style: sizing.text.metaLabel.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
-          ),
-          SizedBox(width: sizing.spacingSm),
-          Expanded(
-            child: Container(height: sizing.hairline, color: AppColors.border),
-          ),
-        ],
       ),
     );
   }

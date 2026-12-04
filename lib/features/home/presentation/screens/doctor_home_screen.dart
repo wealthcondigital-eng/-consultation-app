@@ -14,6 +14,7 @@ import '../../../../core/push/incoming_call_push.dart';
 import '../../../../core/push/push_service.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../../core/widgets/exit_confirmation.dart';
 import '../../../../core/update/app_update_prompt.dart';
 import '../../../../core/widgets/app_refresh_indicator.dart';
@@ -328,25 +329,29 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                 },
               ),
               Expanded(
-                // Each tab is a body rather than a pushed route, so the nav bar
-                // stays put — these are destinations, not detours.
-                child: switch (_tab) {
-                  DoctorTab.home => _Dashboard(
-                    controller: _controller,
-                    readiness: _readiness,
-                    onTogglePresence: _togglePresence,
-                    onOpenRingSetup: _openRingSetup,
-                    onStartAppointment: _startAppointment,
-                    onOpenProfile: () => _selectTab(DoctorTab.profile),
-                  ),
-                  DoctorTab.patients => const DoctorPatientsView(),
-                  DoctorTab.earnings => const DoctorEarningsView(),
-                  DoctorTab.profile => const DoctorProfileView(),
-                },
+                // The page runs under the glass nav bar rather than stopping
+                // above it, so the bar has something to show through.
+                child: AppNavBarHost(
+                  bar: DoctorNavBar(current: _tab, onSelected: _selectTab),
+                  // Each tab is a body rather than a pushed route, so the nav bar
+                  // stays put — these are destinations, not detours.
+                  body: switch (_tab) {
+                    DoctorTab.home => _Dashboard(
+                      controller: _controller,
+                      readiness: _readiness,
+                      onTogglePresence: _togglePresence,
+                      onOpenRingSetup: _openRingSetup,
+                      onStartAppointment: _startAppointment,
+                      onOpenProfile: () => _selectTab(DoctorTab.profile),
+                    ),
+                    DoctorTab.patients => const DoctorPatientsView(),
+                    DoctorTab.earnings => const DoctorEarningsView(),
+                    DoctorTab.profile => const DoctorProfileView(),
+                  },
+                ),
               ),
               // Raises the update sheet once per launch; draws nothing.
               const AppUpdatePrompter(),
-              DoctorNavBar(current: _tab, onSelected: _selectTab),
             ],
           ),
         ),
@@ -405,7 +410,10 @@ class _Dashboard extends StatelessWidget {
         return AppRefreshIndicator(
           onRefresh: controller.load,
           child: ListView(
-            padding: EdgeInsets.only(bottom: sizing.spacingXxl),
+            padding: EdgeInsets.only(
+              // Clear of the glass nav bar the list scrolls under.
+              bottom: sizing.spacingXxl + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               // Full-bleed: the gradient runs to both edges and under the
               // status bar.

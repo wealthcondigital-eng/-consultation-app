@@ -243,7 +243,10 @@ class _Body extends StatelessWidget {
     return AppRefreshIndicator(
       onRefresh: controller.load,
       child: ListView(
-        padding: EdgeInsets.only(bottom: sizing.spacingXxl),
+        padding: EdgeInsets.only(
+          // Clear of the glass nav bar the list scrolls under.
+          bottom: sizing.spacingXxl + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           ProfileHeroHeader(
             name: account.fullName,

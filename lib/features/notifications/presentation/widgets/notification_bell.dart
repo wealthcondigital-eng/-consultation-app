@@ -94,49 +94,57 @@ class _NotificationBellState extends State<NotificationBell>
           child: InkWell(
             onTap: _open,
             customBorder: const CircleBorder(),
-            child: Container(
-              width: sizing.avatarSize,
-              height: sizing.avatarSize,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: widget.onBrand
-                    ? AppColors.onBrandSurface
-                    : AppColors.surfaceMuted,
-                shape: BoxShape.circle,
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    Icons.notifications_none_rounded,
-                    size: sizing.iconSm,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: sizing.r(44),
+                  height: sizing.r(44),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: widget.onBrand
+                        ? AppColors.onBrandSurface
+                        : AppColors.surfaceMuted,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: widget.onBrand
+                          ? AppColors.onBrandBorder
+                          : AppColors.border,
+                    ),
+                  ),
+                  child: Icon(
+                    _controller.hasUnread
+                        ? Icons.notifications_active_rounded
+                        : Icons.notifications_none_rounded,
+                    size: sizing.iconMd * 0.92,
                     color: foreground,
                   ),
-                  if (_controller.hasUnread)
-                    Positioned(
-                      top: sizing.r(6),
-                      right: sizing.r(6),
-                      // A dot rather than a count. The number is on the page
-                      // itself, and a badge reading "12" on a health app is a
-                      // pressure the content rarely justifies.
-                      child: Container(
-                        width: sizing.r(9),
-                        height: sizing.r(9),
-                        decoration: BoxDecoration(
-                          color: AppColors.danger,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            width: sizing.r(1.5),
-                            color: widget.onBrand
-                                ? AppColors.primary
-                                : AppColors.surface,
-                          ),
+                ),
+                if (_controller.hasUnread)
+                  Positioned(
+                    top: sizing.r(1),
+                    right: sizing.r(1),
+                    // A dot rather than a count. The number is on the page
+                    // itself, and a badge reading "12" on a health app is a
+                    // pressure the content rarely justifies. On the circle's
+                    // shoulder rather than over the glyph, where it used to
+                    // read as part of the bell.
+                    child: Container(
+                      width: sizing.r(12),
+                      height: sizing.r(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.danger,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          width: sizing.r(2),
+                          color: widget.onBrand
+                              ? Colors.white
+                              : AppColors.surface,
                         ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
         );

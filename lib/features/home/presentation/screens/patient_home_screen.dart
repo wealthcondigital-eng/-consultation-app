@@ -7,6 +7,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/format/app_date_format.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../../core/widgets/exit_confirmation.dart';
 import '../../../../core/update/app_update_prompt.dart';
 import '../../../../core/widgets/app_confirm_dialog.dart';
@@ -193,35 +194,39 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
           backgroundColor: AppColors.canvas,
           // The body scrolls itself so the nav bar can stay pinned below it.
           scrollable: false,
-          child: Column(
-            children: [
-              Expanded(
-                // Each tab is a body rather than a pushed route, so the nav bar
-                // stays visible and the patient keeps their bearings.
-                child: switch (_tab) {
-                  PatientTab.home => _HomeBody(
-                    controller: _controller,
-                    search: _search,
-                    isJoining: _isJoining,
-                    isCancelling: _isCancelling,
-                    onRejoin: _rejoin,
-                    onCancelSearch: _cancelSearch,
-                    onOpenSearchResults: _openSearchResults,
-                    onRetrySearch: _retrySearch,
-                    onOpenProfile: () => _selectTab(PatientTab.profile),
-                    onSeeAppointments: () =>
-                        _selectTab(PatientTab.appointments),
-                  ),
-                  PatientTab.appointments => const AppointmentsView(
-                    audience: AppointmentAudience.patient,
-                  ),
-                  PatientTab.profile => const PatientProfileView(),
-                },
-              ),
-              // Raises the update sheet once per launch; draws nothing.
-              const AppUpdatePrompter(),
-              PatientNavBar(current: _tab, onSelected: _selectTab),
-            ],
+          // The page runs under the glass nav bar rather than stopping above
+          // it, so the bar has something to show through.
+          child: AppNavBarHost(
+            bar: PatientNavBar(current: _tab, onSelected: _selectTab),
+            body: Column(
+              children: [
+                Expanded(
+                  // Each tab is a body rather than a pushed route, so the nav bar
+                  // stays visible and the patient keeps their bearings.
+                  child: switch (_tab) {
+                    PatientTab.home => _HomeBody(
+                      controller: _controller,
+                      search: _search,
+                      isJoining: _isJoining,
+                      isCancelling: _isCancelling,
+                      onRejoin: _rejoin,
+                      onCancelSearch: _cancelSearch,
+                      onOpenSearchResults: _openSearchResults,
+                      onRetrySearch: _retrySearch,
+                      onOpenProfile: () => _selectTab(PatientTab.profile),
+                      onSeeAppointments: () =>
+                          _selectTab(PatientTab.appointments),
+                    ),
+                    PatientTab.appointments => const AppointmentsView(
+                      audience: AppointmentAudience.patient,
+                    ),
+                    PatientTab.profile => const PatientProfileView(),
+                  },
+                ),
+                // Raises the update sheet once per launch; draws nothing.
+                const AppUpdatePrompter(),
+              ],
+            ),
           ),
         ),
       ),
@@ -280,7 +285,10 @@ class _HomeBody extends StatelessWidget {
         return AppRefreshIndicator(
           onRefresh: controller.load,
           child: ListView(
-            padding: EdgeInsets.only(bottom: sizing.spacingXxl),
+            padding: EdgeInsets.only(
+              // Clear of the glass nav bar the list scrolls under.
+              bottom: sizing.spacingXxl + MediaQuery.paddingOf(context).bottom,
+            ),
             children: [
               // The greeting and nothing else. The three running totals that
               // used to sit under it — consults, doctors, spend — are a record
@@ -413,6 +421,7 @@ class _HomeBody extends StatelessWidget {
                 child: _SpecialityRow(
                   specialities: _browseSpecialities(dashboard.specialities),
                   onTap: (speciality) => _openDoctors(context, speciality),
+                  onNotSure: () => _openDoctors(context, null),
                 ),
               ),
               // Only the latest consultation lives on the home screen. The
@@ -571,37 +580,159 @@ List<Speciality> _browseSpecialities(List<Speciality> own) {
   ];
 }
 
+/// The specialities as a two-column grid of cards — picture, full name and
+/// what it treats — under a line telling the patient what to do with them,
+/// and a way out for the patient who cannot tell which one they need.
+///
+/// It was a sideways row of small tiles: names were cut ("Stress
+/// Manageme…"), two showed the same stethoscope, and nothing said what any of
+/// them was for. Six fit on a phone without scrolling sideways; the rest are in
+/// the directory behind "See All".
 class _SpecialityRow extends StatelessWidget {
-  const _SpecialityRow({required this.specialities, required this.onTap});
+  const _SpecialityRow({
+    required this.specialities,
+    required this.onTap,
+    required this.onNotSure,
+  });
 
   final List<Speciality> specialities;
   final ValueChanged<Speciality> onTap;
 
+  /// Opens every doctor, for the patient who does not know which kind.
+  final VoidCallback onNotSure;
+
+  static const _shown = 6;
+
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
+    final shown = specialities.take(_shown).toList();
+    final gap = sizing.spacingSm;
 
-    // Scrolls sideways, bleeding past the screen padding so the last tile is
-    // visibly cut — the cue that there is more.
-    // Tall enough for a two-line name: "Stress Management" and "Internal
-    // Medicine" were cut to "Internal M…" on one line.
-    return SizedBox(
-      height: sizing.r(132),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        itemCount: specialities.length,
-        separatorBuilder: (_, _) => SizedBox(width: sizing.spacingSm),
-        itemBuilder: (context, index) {
-          final speciality = specialities[index];
-          return SizedBox(
-            width: sizing.r(92),
-            child: SpecialityTile(
-              speciality: speciality,
-              onTap: () => onTap(speciality),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          tr("Pick what's troubling you. We'll show the right doctors."),
+          style: sizing.text.bodySmall.copyWith(color: AppColors.textSecondary),
+        ),
+        SizedBox(height: sizing.spacingMd),
+        for (var i = 0; i < shown.length; i += 2) ...[
+          if (i > 0) SizedBox(height: gap),
+          // Each pair the height of its taller card, so a two-line name does
+          // not leave its neighbour short.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SpecialityTile(
+                    speciality: shown[i],
+                    onTap: () => onTap(shown[i]),
+                  ),
+                ),
+                SizedBox(width: gap),
+                Expanded(
+                  child: i + 1 < shown.length
+                      ? SpecialityTile(
+                          speciality: shown[i + 1],
+                          onTap: () => onTap(shown[i + 1]),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
             ),
-          );
-        },
+          ),
+        ],
+        SizedBox(height: gap),
+        _NotSureCard(onTap: onNotSure),
+      ],
+    );
+  }
+}
+
+/// "Not sure which one?" — the answer for most people is a general physician,
+/// who can refer them on.
+class _NotSureCard extends StatelessWidget {
+  const _NotSureCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final radius = BorderRadius.circular(sizing.radiusLg);
+
+    return Semantics(
+      button: true,
+      label: tr('Not sure which one? See all doctors'),
+      excludeSemantics: true,
+      child: Material(
+        color: AppColors.primary.withValues(
+          alpha: AppColors.isDark ? 0.16 : 0.07,
+        ),
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: sizing.spacingMd,
+              vertical: sizing.spacingSm + sizing.r(2),
+            ),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                width: sizing.hairline,
+                color: AppColors.primary.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: sizing.r(36),
+                  height: sizing.r(36),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.brandSweep,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.help_outline_rounded,
+                    size: sizing.iconSm,
+                    color: AppColors.onBrand,
+                  ),
+                ),
+                SizedBox(width: sizing.spacingSm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('Not sure which one?'),
+                        style: sizing.text.cardTitle.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        tr('A General Physician can guide you.'),
+                        style: sizing.text.metaLabel.copyWith(
+                          color: AppColors.textSecondary,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(width: sizing.spacingXs),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: sizing.iconMd,
+                  color: AppColors.primary,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -4,20 +4,19 @@ import '../../../../core/format/app_date_format.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../notifications/presentation/widgets/notification_bell.dart';
-import '../../../../core/widgets/remote_avatar.dart';
-import 'waving_hand.dart';
 import '../../../../core/l10n/tr.dart';
+import 'aurora_header.dart';
 
 /// The top of the patient dashboard: who they are, and where to start.
 ///
-/// The running totals that used to sit here — consults, doctors seen, money
-/// spent — are a record, and they live on the profile. What is left is the
-/// greeting, today's date, and a search bar into the doctor directory, which is
-/// the thing most visits are for.
+/// Set on the [AuroraBackdrop] — the brand teal lit by soft glows and cut off
+/// by a wave — with the patient as one frosted capsule at the top, the bell
+/// beside it, the day, and the question the screen exists to answer. The
+/// search bar floats across the wave, half on the aurora and half on the page,
+/// so it reads as the bridge from "what do you need" to the options below.
 ///
-/// It is set on the brand gradient and bleeds to the top of the screen, so the
-/// status bar area belongs to the app rather than reading as a strip of unused
-/// white above a card.
+/// The running totals that used to sit here — consults, doctors seen, money
+/// spent — are a record, and they live on the profile.
 class PatientGreetingHeader extends StatelessWidget {
   const PatientGreetingHeader({
     super.key,
@@ -61,162 +60,69 @@ class PatientGreetingHeader extends StatelessWidget {
     final time = now ?? DateTime.now();
     final name = firstName?.trim();
     final hasName = name != null && name.isNotEmpty;
+    final search = onSearch;
 
-    return Container(
-      width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: AppColors.brandSweep,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(sizing.r(28)),
+    // The same build as the doctor's header — capsule and bell, a row of
+    // chips, then the wave — with the patient's question and the search under
+    // the chips.
+    return AuroraBackdrop(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          sizing.screenPaddingH,
+          sizing.spacingMd,
+          sizing.screenPaddingH,
+          sizing.spacingSm,
         ),
-      ),
-      child: Stack(
-        children: [
-          // Two soft rings for depth. Decoration only, behind everything.
-          Positioned(
-            right: -sizing.r(60),
-            top: -sizing.r(50),
-            child: _Ring(size: sizing.r(190)),
-          ),
-          Positioned(
-            left: -sizing.r(40),
-            bottom: -sizing.r(70),
-            child: _Ring(size: sizing.r(150)),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              sizing.screenPaddingH,
-              sizing.spacingLg,
-              sizing.screenPaddingH,
-              sizing.spacingXl,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // `Sat, 3 Oct` in a pill — orientation before
-                          // greeting.
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: sizing.spacingXs,
-                              vertical: sizing.spacingXxs / 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.onBrandSurface,
-                              borderRadius: BorderRadius.circular(
-                                sizing.radiusPill,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.wb_sunny_rounded,
-                                  size: sizing.iconXs * 0.8,
-                                  color: AppColors.onBrand,
-                                ),
-                                SizedBox(width: sizing.spacingXxs),
-                                Text(
-                                  '${AppDateFormat.weekdayShort(time)}, '
-                                  '${AppDateFormat.dayMonth(time)}',
-                                  style: sizing.text.metaLabel.copyWith(
-                                    color: AppColors.onBrand,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(height: sizing.spacingXs),
-                          Text.rich(
-                            TextSpan(
-                              text: tr(salutationAt(time)),
-                              children: [
-                                const TextSpan(text: ' '),
-                                // Inline rather than a Row so the hand stays
-                                // beside the words however they wrap.
-                                WidgetSpan(
-                                  alignment: PlaceholderAlignment.middle,
-                                  child: WavingHand(
-                                    style: sizing.text.bodySmall,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            style: sizing.text.bodySmall.copyWith(
-                              color: AppColors.onBrandMuted,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            semanticsLabel: tr(salutationAt(time)),
-                          ),
-                          Text(
-                            hasName ? name : tr('there'),
-                            style: sizing.text.screenTitle.copyWith(
-                              color: AppColors.onBrand,
-                              fontWeight: FontWeight.w800,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: sizing.spacingSm),
-                    // Beside the avatar rather than in a bar of its own: the
-                    // header is where the patient already looks.
-                    const NotificationBell(),
-                    SizedBox(width: sizing.spacingXs),
-                    _ProfileAvatar(
-                      avatarPath: avatarPath,
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: IdentityCapsule(
+                      greeting: tr(salutationAt(time)),
+                      name: hasName ? name : tr('there'),
+                      photoPath: avatarPath,
                       initials: initials,
                       onTap: onOpenProfile,
                     ),
-                  ],
-                ),
-                SizedBox(height: sizing.spacingXxs),
-                Text(
-                  tr('How can we help you today?'),
-                  style: sizing.text.bodySmall.copyWith(
-                    color: AppColors.onBrandMuted,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
-                if (onSearch case final onSearch?) ...[
-                  SizedBox(height: sizing.spacingMd),
-                  _SearchBar(onTap: onSearch),
-                ],
+                SizedBox(width: sizing.spacingSm),
+                const NotificationBell(),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Ring extends StatelessWidget {
-  const _Ring({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.08),
-            width: size * 0.12,
-          ),
+            SizedBox(height: sizing.spacingMd),
+            Wrap(
+              spacing: sizing.spacingXs,
+              runSpacing: sizing.spacingXs,
+              children: [
+                AuroraChip(
+                  icon: Icons.calendar_today_rounded,
+                  label:
+                      '${AppDateFormat.weekdayShort(time)}, '
+                      '${AppDateFormat.dayMonth(time)}',
+                ),
+              ],
+            ),
+            SizedBox(height: sizing.spacingMd),
+            Text(
+              tr('How can we help you today?'),
+              style: sizing.text.navTitle.copyWith(
+                color: AppColors.onBrand,
+                fontWeight: FontWeight.w800,
+                height: 1.2,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (search != null) ...[
+              SizedBox(height: sizing.spacingSm),
+              _SearchBar(onTap: search),
+            ],
+          ],
         ),
       ),
     );
@@ -233,115 +139,81 @@ class _SearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
-    final radius = BorderRadius.circular(sizing.radiusMd);
+    final radius = BorderRadius.circular(sizing.radiusPill);
 
     return Semantics(
       button: true,
       label: tr('Search doctors'),
       excludeSemantics: true,
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: radius,
-        elevation: 0,
-        child: InkWell(
-          onTap: onTap,
+      // Floating: a soft shadow under it, so it sits above both the aurora and
+      // the page rather than belonging to either.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: radius,
-          child: Container(
-            height: sizing.inputHeight,
-            padding: EdgeInsets.symmetric(horizontal: sizing.spacingMd),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.search_rounded,
-                  size: sizing.iconMd,
-                  color: AppColors.primary,
-                ),
-                SizedBox(width: sizing.spacingSm),
-                Expanded(
-                  child: Text(
-                    tr('Search doctors, specialities…'),
-                    style: sizing.text.fieldPlaceholder,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                Container(
-                  padding: EdgeInsets.all(sizing.spacingXxs),
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySurface,
-                    borderRadius: BorderRadius.circular(sizing.radiusSm),
-                  ),
-                  child: Icon(
-                    Icons.tune_rounded,
-                    size: sizing.iconSm,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.isDark
+                  ? const Color(0x66000000)
+                  : const Color(0x2E0A2E30),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
             ),
-          ),
+          ],
         ),
-      ),
-    );
-  }
-}
-
-class _ProfileAvatar extends StatelessWidget {
-  const _ProfileAvatar({
-    required this.avatarPath,
-    required this.initials,
-    required this.onTap,
-  });
-
-  final String? avatarPath;
-  final String? initials;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return Semantics(
-      button: true,
-      label: tr('Your profile'),
-      // The photo and its initials fallback are decoration for one control,
-      // and the avatar labels itself with the patient's name — so without this
-      // a screen reader announced the name where the destination belonged.
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          padding: EdgeInsets.all(sizing.r(2)),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.6),
-              width: sizing.r(2),
+        child: Material(
+          color: AppColors.surface,
+          borderRadius: radius,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Container(
+              height: sizing.inputHeight,
+              padding: EdgeInsetsDirectional.only(
+                start: sizing.spacingMd,
+                end: sizing.r(6),
+              ),
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: AppColors.border,
+                  width: sizing.hairline,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.search_rounded,
+                    size: sizing.iconMd,
+                    color: AppColors.textTertiary,
+                  ),
+                  SizedBox(width: sizing.spacingSm),
+                  Expanded(
+                    child: Text(
+                      tr('Search doctors, specialities…'),
+                      style: sizing.text.fieldPlaceholder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  // The filters, as a round brand button at the end of the
+                  // pill.
+                  Container(
+                    width: sizing.inputHeight - sizing.r(12),
+                    height: sizing.inputHeight - sizing.r(12),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.brandSweep,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: sizing.iconSm,
+                      color: AppColors.onBrand,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          child: switch (initials) {
-            final initials? when initials != '?' => RemoteAvatar(
-              path: avatarPath,
-              initials: initials,
-              size: sizing.avatarSize,
-            ),
-            // No name on file yet, so there are no initials worth drawing.
-            _ => Container(
-              width: sizing.avatarSize,
-              height: sizing.avatarSize,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.person_rounded,
-                size: sizing.iconMd,
-                color: AppColors.primary,
-              ),
-            ),
-          },
         ),
       ),
     );

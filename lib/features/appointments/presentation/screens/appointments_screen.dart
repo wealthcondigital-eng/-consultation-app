@@ -285,7 +285,8 @@ class _Body extends StatelessWidget {
           sizing.screenPaddingH,
           sizing.spacingXs,
           sizing.screenPaddingH,
-          sizing.spacingXxl,
+          // Clear of the glass nav bar the list scrolls under.
+          sizing.spacingXxl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
           // Above the rows, not instead of them: a refresh that failed must

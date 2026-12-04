@@ -361,6 +361,12 @@ const Map<String, String> hiCoreHome = {
   'You’re all caught up\n{total} in your care feed':
       'आपने सब देख लिया है\nआपकी केयर फ़ीड में {total}',
   'Read all': 'सब पढ़ा हुआ करें',
+  'Unread': 'बिना पढ़े',
+  '1 new update': '1 नया अपडेट',
+  '{count} new updates': '{count} नए अपडेट',
+  '{total} in your care feed': 'आपकी केयर फ़ीड में {total}',
+  'You’re all caught up': 'आपने सब देख लिया है',
+  'New messages will show up here.': 'नए संदेश यहाँ दिखेंगे।',
   'NEW': 'नया',
   'Booking': 'बुकिंग',
   'Reminder': 'रिमाइंडर',
@@ -411,4 +417,30 @@ const Map<String, String> hiCoreHome = {
   'Privacy Policy': 'प्राइवेसी पॉलिसी',
   'Terms & Conditions': 'नियम और शर्तें',
   'Cancellation & Refund Policy': 'कैंसलेशन और रिफ़ंड पॉलिसी',
+  // Speciality cards: what each one treats
+  'Fever, BP, sugar & thyroid': 'बुखार, बीपी, शुगर और थायरॉइड',
+  'Fever, cold, infections & check-ups':
+      'बुखार, सर्दी-ज़ुकाम, इन्फ़ेक्शन और जाँच',
+  'Toothache, gums & braces': 'दाँत दर्द, मसूड़े और ब्रेसेस',
+  'Heart, BP & chest pain': 'दिल, बीपी और सीने में दर्द',
+  'Babies & children': 'शिशु और बच्चे',
+  'Skin, hair & acne': 'त्वचा, बाल और मुहाँसे',
+  'Headache, nerves & fits': 'सिरदर्द, नसें और दौरे',
+  'Stress, anxiety & sleep': 'तनाव, घबराहट और नींद',
+  'Bones, joints & back pain': 'हड्डियाँ, जोड़ और कमर दर्द',
+  'Eyes & vision': 'आँखें और नज़र',
+  'Ear, nose & throat': 'कान, नाक और गला',
+  'Cough, asthma & breathing': 'खाँसी, अस्थमा और साँस',
+  'Stomach, gut & liver': 'पेट, आँतें और लिवर',
+  "Women's health & pregnancy": 'महिलाओं का स्वास्थ्य और गर्भावस्था',
+  'Kidney & urine problems': 'किडनी और पेशाब की समस्याएँ',
+  'Diabetes, thyroid & hormones': 'डायबिटीज़, थायरॉइड और हार्मोन',
+  'Specialist care': 'विशेषज्ञ इलाज',
+  "Pick what's troubling you. We'll show the right doctors.":
+      'जो परेशानी है उसे चुनें। हम सही डॉक्टर दिखाएँगे।',
+  'Not sure which one?': 'पता नहीं कौन-सा चुनें?',
+  'A General Physician can guide you.':
+      'जनरल फ़िज़िशियन आपको सही राह बता सकते हैं।',
+  'Not sure which one? See all doctors':
+      'पता नहीं कौन-सा चुनें? सभी डॉक्टर देखें',
 };

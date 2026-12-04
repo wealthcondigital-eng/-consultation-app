@@ -94,7 +94,9 @@ class ApiNotificationRemoteDataSource implements NotificationRemoteDataSource {
     if (row is! Map) return null;
 
     final id = row['id'];
-    final createdAt = DateTime.tryParse(row['createdAt'] as String? ?? '')?.toLocal();
+    final createdAt = DateTime.tryParse(
+      row['createdAt'] as String? ?? '',
+    )?.toLocal();
     if (id is! String || createdAt == null) return null;
 
     return AppNotification(

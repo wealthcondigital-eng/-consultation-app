@@ -187,9 +187,7 @@ class _ConsultConsentDialogState extends State<ConsultConsentDialog> {
     final atTop = position.pixels <= 8;
     final overflows = position.maxScrollExtent > 24;
 
-    if (readToEnd != _readToEnd ||
-        atTop != _atTop ||
-        overflows != _overflows) {
+    if (readToEnd != _readToEnd || atTop != _atTop || overflows != _overflows) {
       setState(() {
         // Once reached, the end stays reached: scrolling back up to re-read
         // a point does not lock the box again.

@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/format/app_date_format.dart';
 import '../../../../core/responsive/app_sizing.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/remote_avatar.dart';
 import '../../../notifications/presentation/widgets/notification_bell.dart';
-import 'waving_hand.dart';
 import '../../../../core/l10n/tr.dart';
+import 'aurora_header.dart';
 
-/// The top of the doctor's home: a greeting for the time of day, who they are,
-/// and their photo as the way into their profile.
+/// The top of the doctor's home: who they are, whether they can be reached,
+/// and what kind of doctor the app is presenting them as.
 ///
-/// The counterpart of `PatientGreetingHeader` — same gradient, same shape —
-/// so a doctor who is also a patient does not move between two apps. It used
-/// to be a centred name and speciality with nothing to say to the person
-/// reading it.
+/// The counterpart of `PatientGreetingHeader` — the same aurora, the same
+/// capsule — so a doctor who is also a patient does not move between two apps.
+/// Kept compact: the presence dial straight below is the doctor's real
+/// headline, and the wave hands over to it.
 class DoctorGreetingHeader extends StatelessWidget {
   const DoctorGreetingHeader({
     super.key,
@@ -30,7 +30,7 @@ class DoctorGreetingHeader extends StatelessWidget {
 
   final String speciality;
 
-  /// Drawn as a dot on the avatar, so the state is readable even with the
+  /// Drawn as a dot on the photo, so the state is readable even with the
   /// dial scrolled out of view.
   final bool isOnline;
 
@@ -53,163 +53,59 @@ class DoctorGreetingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
-    final greeting = tr(greetingFor(now ?? DateTime.now()));
+    final time = now ?? DateTime.now();
     final name = doctorName.trim().isEmpty ? tr('Doctor') : doctorName.trim();
-    final greetingStyle = sizing.text.bodySmall.copyWith(
-      color: Colors.white.withValues(alpha: 0.85),
-      fontWeight: FontWeight.w600,
-    );
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        sizing.screenPaddingH,
-        sizing.spacingLg,
-        sizing.screenPaddingH,
-        sizing.spacingXl,
-      ),
-      decoration: BoxDecoration(
-        gradient: AppColors.brandSweep,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(sizing.r(28)),
+    return AuroraBackdrop(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          sizing.screenPaddingH,
+          sizing.spacingMd,
+          sizing.screenPaddingH,
+          sizing.spacingSm,
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Text.rich(
-                  TextSpan(
-                    text: '$greeting ',
-                    children: [
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: WavingHand(style: greetingStyle),
-                      ),
-                    ],
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: IdentityCapsule(
+                      greeting: tr(greetingFor(time)),
+                      name: name,
+                      photoPath: photoPath,
+                      initials: initialsOf(name),
+                      isOnline: isOnline,
+                      onTap: onOpenProfile,
+                    ),
                   ),
-                  style: greetingStyle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  semanticsLabel: greeting,
                 ),
-                SizedBox(height: sizing.spacingXxs * 0.5),
-                Text(
-                  name,
-                  style: sizing.text.navTitle.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (speciality.trim().isNotEmpty) ...[
-                  SizedBox(height: sizing.spacingXs),
-                  _SpecialityChip(label: speciality.trim()),
-                ],
+                SizedBox(width: sizing.spacingSm),
+                const NotificationBell(),
               ],
             ),
-          ),
-          SizedBox(width: sizing.spacingSm),
-          const NotificationBell(),
-          SizedBox(width: sizing.spacingXs),
-          Semantics(
-            button: true,
-            label: tr('Your profile'),
-            excludeSemantics: true,
-            child: InkWell(
-              onTap: onOpenProfile,
-              customBorder: const CircleBorder(),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(sizing.r(2)),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.6),
-                        width: sizing.r(2),
-                      ),
-                    ),
-                    child: RemoteAvatar(
-                      path: photoPath,
-                      initials: initialsOf(name),
-                      size: sizing.avatarSize,
-                    ),
+            SizedBox(height: sizing.spacingMd),
+            Wrap(
+              spacing: sizing.spacingXs,
+              runSpacing: sizing.spacingXs,
+              children: [
+                if (speciality.trim().isNotEmpty)
+                  AuroraChip(
+                    icon: Icons.medical_services_rounded,
+                    label: tr(speciality.trim()),
                   ),
-                  Positioned(
-                    right: sizing.r(1),
-                    bottom: sizing.r(1),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      width: sizing.r(13),
-                      height: sizing.r(13),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isOnline
-                            ? AppColors.successStrong
-                            : AppColors.textTertiary,
-                        border: Border.all(
-                          color: AppColors.primaryEnd,
-                          width: sizing.r(2),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                AuroraChip(
+                  icon: Icons.calendar_today_rounded,
+                  label:
+                      '${AppDateFormat.weekdayShort(time)}, '
+                      '${AppDateFormat.dayMonth(time)}',
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// `Cardiology`, on a frosted pill.
-class _SpecialityChip extends StatelessWidget {
-  const _SpecialityChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: sizing.spacingSm,
-        vertical: sizing.spacingXxs * 0.75,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.onBrandSurface,
-        borderRadius: BorderRadius.circular(sizing.radiusPill),
-        border: Border.all(color: AppColors.onBrandBorder),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.medical_services_rounded,
-            size: sizing.iconXs * 0.8,
-            color: Colors.white,
-          ),
-          SizedBox(width: sizing.spacingXxs),
-          Flexible(
-            child: Text(
-              tr(label),
-              style: sizing.text.metaLabel.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

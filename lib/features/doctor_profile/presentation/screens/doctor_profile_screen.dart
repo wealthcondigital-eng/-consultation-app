@@ -219,7 +219,10 @@ class _Body extends StatelessWidget {
       // both edges and under the status bar, and everything below it is inset
       // by the Padding further down.
       child: ListView(
-        padding: EdgeInsets.only(bottom: sizing.spacingXxl),
+        padding: EdgeInsets.only(
+          // Clear of the glass nav bar the list scrolls under.
+          bottom: sizing.spacingXxl + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           DoctorProfileHeader(
             dashboard: dashboard,

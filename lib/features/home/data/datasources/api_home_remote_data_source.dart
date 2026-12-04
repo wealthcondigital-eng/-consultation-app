@@ -161,7 +161,9 @@ class ApiHomeRemoteDataSource implements HomeRemoteDataSource {
       requestedAt:
           DateTime.tryParse(json['requestedAt'] as String? ?? '')?.toLocal() ??
           DateTime.now(),
-      startedAt: DateTime.tryParse(json['startedAt'] as String? ?? '')?.toLocal(),
+      startedAt: DateTime.tryParse(
+        json['startedAt'] as String? ?? '',
+      )?.toLocal(),
       endedAt: DateTime.tryParse(json['endedAt'] as String? ?? '')?.toLocal(),
       durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
       fee: (json['fee'] as num?)?.toInt(),
@@ -199,7 +201,9 @@ class ApiHomeRemoteDataSource implements HomeRemoteDataSource {
       allergies: _stringsOf(value['allergies']),
       surgeries: _stringsOf(value['surgeries']),
       notes: value['notes'] as String?,
-      lastUpdated: updatedAt == null ? null : DateTime.tryParse(updatedAt)?.toLocal(),
+      lastUpdated: updatedAt == null
+          ? null
+          : DateTime.tryParse(updatedAt)?.toLocal(),
     );
   }
 

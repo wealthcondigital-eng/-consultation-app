@@ -21,7 +21,8 @@ enum PaymentAction { none, loading, verifying, paying }
 ///
 /// **False: payments are on** (Razorpay, restored 2026-10-13). Set it to true
 /// to confirm bookings without payment again — every place it changes is
-/// marked `paymentsPaused` — and set `PAYMENTS_ENABLED` to match on the API.
+/// marked `paymentsPaused` — and set `PAYMENTS_ENABLED=false` on the API to
+/// match. (The API treats an unset `PAYMENTS_ENABLED` as on.)
 const bool paymentsPaused = false;
 
 /// Presentation state for the payment screen.
