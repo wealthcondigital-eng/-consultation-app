@@ -52,14 +52,14 @@ void main() {
     });
   });
 
-  testWidgets('the profile switches the app to Hindi and back', (tester) async {
+  testWidgets('settings switches the app to Hindi and back', (tester) async {
     tester.view
       ..physicalSize = const Size(402, 874)
       ..devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      const TeleconsultApp(initialRoute: AppRoutes.patientProfile),
+      const TeleconsultApp(initialRoute: AppRoutes.patientSettings),
     );
     await tester.pumpAndSettle();
 

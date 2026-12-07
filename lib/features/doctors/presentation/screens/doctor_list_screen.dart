@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 
 import '../../../../app/router/app_routes.dart';
@@ -7,7 +8,6 @@ import '../../../../core/l10n/tr.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_choice_chips.dart';
-import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/responsive_page.dart';
 import '../../../anonymous/domain/entities/anonymous_session.dart';
@@ -15,6 +15,8 @@ import '../../../consultation/domain/entities/consultation_mode.dart';
 import '../../domain/entities/doctor.dart';
 import '../../domain/entities/doctor_list_filter.dart';
 import '../../domain/entities/speciality.dart';
+import '../../../home/presentation/widgets/speciality_tile.dart'
+    show SpecialityArt;
 import '../../../consultation/presentation/widgets/consultation_mode_sheet.dart';
 import '../../../payment/presentation/screens/payment_screen.dart';
 import '../../../scheduling/presentation/screens/schedule_consultation_screen.dart';
@@ -64,6 +66,25 @@ class DoctorListScreen extends StatefulWidget {
 class _DoctorListScreenState extends State<DoctorListScreen> {
   late final DoctorListController _controller = sl<DoctorListController>();
   final TextEditingController _searchTextController = TextEditingController();
+
+  /// The speciality shortcut picked on the Search screen, or null. Narrows the
+  /// results on this screen only; the controller's search is untouched.
+  _Shortcut? _shortcut;
+
+  /// The shortcuts are for the open Search screen — a listing already scoped
+  /// to a speciality, or to doctors free right now, has no use for them.
+  bool get _showShortcuts =>
+      widget.args.searchFirst && widget.args.speciality == null;
+
+  /// Puts the listing back to every doctor: the box, the shortcut and the
+  /// chip row.
+  void _clearSearch() {
+    _searchTextController.clear();
+    _controller
+      ..changeQuery('')
+      ..changeFilter(DoctorListFilter.all);
+    setState(() => _shortcut = null);
+  }
 
   Speciality? get _speciality => widget.args.speciality;
 
@@ -194,12 +215,23 @@ class _DoctorListScreenState extends State<DoctorListScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      AppSearchField(
+                      _SearchBox(
                         hint: _searchHint,
                         controller: _searchTextController,
                         onChanged: _controller.changeQuery,
                         autofocus: widget.args.searchFirst,
                       ),
+                      if (_showShortcuts) ...[
+                        SizedBox(height: sizing.spacingMd),
+                        _ShortcutRow(
+                          selected: _shortcut,
+                          onSelected: (shortcut) => setState(
+                            () => _shortcut = _shortcut == shortcut
+                                ? null
+                                : shortcut,
+                          ),
+                        ),
+                      ],
                       SizedBox(height: sizing.spacingSm),
                       AppChoiceChips<DoctorListFilter>(
                         options: DoctorListFilter.values,
@@ -214,7 +246,9 @@ class _DoctorListScreenState extends State<DoctorListScreen> {
                   child: _Results(
                     controller: _controller,
                     args: widget.args,
+                    shortcut: _shortcut,
                     onBook: _book,
+                    onClearSearch: _clearSearch,
                   ),
                 ),
               ],
@@ -230,12 +264,16 @@ class _Results extends StatelessWidget {
   const _Results({
     required this.controller,
     required this.args,
+    required this.shortcut,
     required this.onBook,
+    required this.onClearSearch,
   });
 
   final DoctorListController controller;
   final DoctorListArgs args;
+  final _Shortcut? shortcut;
   final ValueChanged<Doctor> onBook;
+  final VoidCallback onClearSearch;
 
   /// The doctors this listing can actually offer: what the search and chips
   /// left, narrowed to who is free now and who takes the chosen call type.
@@ -243,6 +281,9 @@ class _Results extends StatelessWidget {
     return controller.visibleDoctors.where((doctor) {
       if (args.instantOnly && !doctor.isAvailableNow) return false;
       if (args.mode case final mode? when !doctor.supports(mode)) return false;
+      if (shortcut case final shortcut? when !shortcut.covers(doctor)) {
+        return false;
+      }
       return true;
     }).toList();
   }
@@ -265,16 +306,29 @@ class _Results extends StatelessWidget {
     }
 
     if (controller.isFilteredEmpty) {
-      return const _Message(
+      return _Message(
         icon: Icons.search_off_rounded,
         title: 'No doctors match your search.',
+        subtitle: 'Try another name or speciality, or clear the filters.',
+        actionLabel: 'Clear search',
+        onAction: onClearSearch,
       );
     }
 
     final doctors = _bookableDoctors;
+    if (doctors.isEmpty && shortcut != null) {
+      return _Message(
+        icon: Icons.search_off_rounded,
+        title: 'No doctors match your search.',
+        subtitle: 'Try another name or speciality, or clear the filters.',
+        actionLabel: 'Clear search',
+        onAction: onClearSearch,
+      );
+    }
     if (doctors.isEmpty) {
       return _Message(
         icon: Icons.person_search_rounded,
+        subtitle: 'Check back in a little while, or try another speciality.',
         title: switch (args.mode) {
           final mode? => tr(
             'No doctor here is taking {mode} calls right now.',
@@ -285,6 +339,8 @@ class _Results extends StatelessWidget {
       );
     }
 
+    final availableCount = doctors.where((d) => d.isAvailableNow).length;
+
     return ListView.separated(
       padding: EdgeInsets.fromLTRB(
         sizing.screenPaddingH,
@@ -292,10 +348,17 @@ class _Results extends StatelessWidget {
         sizing.screenPaddingH,
         sizing.spacingXxl,
       ),
-      itemCount: doctors.length,
-      separatorBuilder: (_, _) => SizedBox(height: sizing.spacingSm),
+      // The listing is short — every doctor, not a feed — so the whole of it
+      // is laid out ahead rather than card by card at the edge.
+      scrollCacheExtent: ScrollCacheExtent.pixels(sizing.r(800)),
+      itemCount: doctors.length + 1,
+      separatorBuilder: (_, index) =>
+          SizedBox(height: index == 0 ? sizing.spacingXs : sizing.spacingSm),
       itemBuilder: (context, index) {
-        final doctor = doctors[index];
+        if (index == 0) {
+          return _ResultCount(total: doctors.length, available: availableCount);
+        }
+        final doctor = doctors[index - 1];
 
         return DoctorListCard(
           doctor: doctor,
@@ -321,41 +384,393 @@ class _Results extends StatelessWidget {
   }
 }
 
+/// "5 doctors · 3 available now", above the first card.
+class _ResultCount extends StatelessWidget {
+  const _ResultCount({required this.total, required this.available});
+
+  final int total;
+  final int available;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+
+    return Row(
+      children: [
+        Text(
+          total == 1
+              ? tr('1 doctor')
+              : tr('{count} doctors', {'count': '$total'}),
+          style: sizing.text.metaLabel.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        if (available > 0) ...[
+          SizedBox(width: sizing.spacingXs),
+          Container(
+            width: sizing.r(6),
+            height: sizing.r(6),
+            decoration: BoxDecoration(
+              color: AppColors.success,
+              shape: BoxShape.circle,
+            ),
+          ),
+          SizedBox(width: sizing.spacingXxs),
+          Flexible(
+            child: Text(
+              tr('{count} available now', {'count': '$available'}),
+              style: sizing.text.metaLabel.copyWith(
+                color: AppColors.successStrong,
+                fontWeight: FontWeight.w600,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// The search input: a raised pill with the glass of a search icon at the
+/// front, a teal ring while typing, and a clear button once there is text.
+class _SearchBox extends StatefulWidget {
+  const _SearchBox({
+    required this.hint,
+    required this.controller,
+    required this.onChanged,
+    this.autofocus = false,
+  });
+
+  final String hint;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final bool autofocus;
+
+  @override
+  State<_SearchBox> createState() => _SearchBoxState();
+}
+
+class _SearchBoxState extends State<_SearchBox> {
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_rebuild);
+    widget.controller.addListener(_rebuild);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_rebuild);
+    _focus
+      ..removeListener(_rebuild)
+      ..dispose();
+    super.dispose();
+  }
+
+  void _rebuild() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final focused = _focus.hasFocus;
+    final radius = BorderRadius.circular(sizing.radiusPill);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      height: sizing.inputHeight,
+      padding: EdgeInsetsDirectional.only(
+        start: sizing.r(6),
+        end: sizing.spacingXs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: radius,
+        border: Border.all(
+          width: focused ? sizing.r(1.5) : sizing.hairline,
+          color: focused ? AppColors.primary : AppColors.border,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.isDark
+                ? const Color(0x40000000)
+                : const Color(0x140A2E30),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: sizing.inputHeight - sizing.r(14),
+            height: sizing.inputHeight - sizing.r(14),
+            decoration: BoxDecoration(
+              color: AppColors.primarySurface,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.search_rounded,
+              size: sizing.iconSm,
+              color: AppColors.primary,
+            ),
+          ),
+          SizedBox(width: sizing.spacingSm),
+          Expanded(
+            child: TextField(
+              controller: widget.controller,
+              focusNode: _focus,
+              autofocus: widget.autofocus,
+              textInputAction: TextInputAction.search,
+              style: sizing.text.fieldValue,
+              cursorColor: AppColors.primary,
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+                hintText: tr(widget.hint),
+                hintStyle: sizing.text.fieldPlaceholder,
+              ),
+              onChanged: widget.onChanged,
+            ),
+          ),
+          if (widget.controller.text.isNotEmpty)
+            Semantics(
+              button: true,
+              label: tr('Clear search'),
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: () {
+                  widget.controller.clear();
+                  widget.onChanged('');
+                },
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: sizing.r(28),
+                  height: sizing.r(28),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceMuted,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: sizing.iconXs,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A speciality picked from the Search screen's shortcut row, in the words a
+/// patient would use, with the substrings of a doctor's free-text speciality
+/// that count as a match.
+enum _Shortcut {
+  general(SpecialitySymbol.general, 'General', [
+    'general',
+    'physician',
+    'medicine',
+    'family',
+  ]),
+  heart(SpecialitySymbol.cardiology, 'Heart', ['cardio', 'heart']),
+  children(SpecialitySymbol.paediatrics, 'Children', [
+    'pediatric',
+    'paediatric',
+    'child',
+  ]),
+  skin(SpecialitySymbol.dermatology, 'Skin', ['dermat', 'skin']),
+  teeth(SpecialitySymbol.dentistry, 'Teeth', ['dent', 'oral']),
+  mind(SpecialitySymbol.mentalHealth, 'Mind', [
+    'psych',
+    'stress',
+    'mental',
+    'counsel',
+  ]),
+  bones(SpecialitySymbol.orthopaedics, 'Bones', ['ortho', 'bone', 'physio']),
+  women(SpecialitySymbol.gynaecology, "Women's health", [
+    'gyn',
+    'obstet',
+    'women',
+  ]);
+
+  const _Shortcut(this.symbol, this.label, this.terms);
+
+  final SpecialitySymbol symbol;
+  final String label;
+  final List<String> terms;
+
+  bool covers(Doctor doctor) {
+    final speciality = doctor.speciality.toLowerCase();
+    return terms.any(speciality.contains);
+  }
+}
+
+/// "Browse by speciality": a sideways row of picture chips under the search
+/// box, for the patient who knows what hurts but not what the doctor is called.
+class _ShortcutRow extends StatelessWidget {
+  const _ShortcutRow({required this.selected, required this.onSelected});
+
+  final _Shortcut? selected;
+  final ValueChanged<_Shortcut> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr('Browse by speciality'),
+          style: sizing.text.metaLabel.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        SizedBox(height: sizing.spacingXs),
+        SizedBox(
+          height: sizing.r(40),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: _Shortcut.values.length,
+            separatorBuilder: (_, _) => SizedBox(width: sizing.spacingXs),
+            itemBuilder: (context, index) {
+              final shortcut = _Shortcut.values[index];
+              final isSelected = shortcut == selected;
+              final radius = BorderRadius.circular(sizing.radiusPill);
+
+              return Semantics(
+                button: true,
+                selected: isSelected,
+                child: Material(
+                  color: isSelected
+                      ? AppColors.primarySurface
+                      : AppColors.surface,
+                  borderRadius: radius,
+                  child: InkWell(
+                    onTap: () => onSelected(shortcut),
+                    borderRadius: radius,
+                    child: Container(
+                      padding: EdgeInsetsDirectional.only(
+                        start: sizing.r(4),
+                        end: sizing.spacingSm,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(
+                          width: isSelected ? sizing.r(1.5) : sizing.hairline,
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SpecialityArt(
+                            symbol: shortcut.symbol,
+                            size: sizing.r(30),
+                          ),
+                          SizedBox(width: sizing.spacingXs),
+                          Text(
+                            tr(shortcut.label),
+                            style: sizing.text.chipLabel.copyWith(
+                              color: isSelected
+                                  ? AppColors.primaryDeep
+                                  : AppColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Message extends StatelessWidget {
   const _Message({
     required this.icon,
     required this.title,
+    this.subtitle,
     this.actionLabel,
     this.onAction,
   });
 
   final IconData icon;
   final String title;
+  final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
+    final subtitle = this.subtitle;
 
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: sizing.screenPadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: sizing.r(40), color: AppColors.textTertiary),
-            SizedBox(height: sizing.spacingSm),
+            Container(
+              width: sizing.r(76),
+              height: sizing.r(76),
+              decoration: BoxDecoration(
+                color: AppColors.primarySurface,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: sizing.r(34), color: AppColors.primary),
+            ),
+            SizedBox(height: sizing.spacingMd),
             Text(
               tr(title),
-              style: sizing.text.bodySmall,
+              style: sizing.text.cardTitle.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
               textAlign: TextAlign.center,
             ),
+            if (subtitle != null) ...[
+              SizedBox(height: sizing.spacingXxs),
+              Text(
+                tr(subtitle),
+                style: sizing.text.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
             if (actionLabel != null && onAction != null) ...[
-              SizedBox(height: sizing.spacingXs),
-              TextButton(
+              SizedBox(height: sizing.spacingMd),
+              OutlinedButton.icon(
                 onPressed: onAction,
-                child: Text(tr(actionLabel!), style: sizing.text.sectionAction),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: BorderSide(color: AppColors.primary),
+                  shape: const StadiumBorder(),
+                ),
+                icon: Icon(Icons.refresh_rounded, size: sizing.iconSm),
+                label: Text(tr(actionLabel!), style: sizing.text.sectionAction),
               ),
             ],
           ],

@@ -93,14 +93,12 @@ void main() {
         // builds lazily: a section off-screen does not exist to be found.
         await _scrollTo(tester, find.text('PERSONAL DETAILS'));
         expect(find.text('PERSONAL DETAILS'), findsOneWidget);
-        expect(find.text('Alexander Wright'), findsAtLeastNWidgets(1));
         expect(
           find.text('alexander.wright@gmail.com'),
           findsAtLeastNWidgets(1),
         );
 
         await _scrollTo(tester, find.text('Logout'));
-        expect(find.text('ACCOUNT'), findsOneWidget);
         expect(find.text('Logout'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -142,15 +140,15 @@ void main() {
       expect(find.text('Asthma & Seasonal Allergies'), findsNothing);
     });
 
-    testWidgets('lists the personal details, last row without a rule', (
+    testWidgets('lists the personal details, contact first then facts', (
       tester,
     ) async {
       await _openProfile(tester, const Size(402, 874));
 
       await _scrollTo(tester, find.text('PERSONAL DETAILS'));
 
+      // The name is the identity card's, not repeated here.
       const labels = [
-        'Full Name',
         'Email',
         'Phone Number',
         'Date of Birth',
@@ -164,12 +162,6 @@ void main() {
       expect(find.text('May 18, 1991'), findsOneWidget);
       expect(find.text('Male'), findsOneWidget);
       expect(find.text('O Positive (O+)'), findsOneWidget);
-
-      final rows = tester
-          .widgetList<ProfileDetailRow>(find.byType(ProfileDetailRow))
-          .toList();
-      expect(rows.length, labels.length);
-      expect(rows.last.showDivider, isFalse);
     });
 
     testWidgets('My Appointments opens the consultation history', (
@@ -191,18 +183,30 @@ void main() {
       expect(find.text('Past'), findsOneWidget);
     });
 
-    testWidgets('Notifications opens the settings screen', (tester) async {
+    testWidgets('Settings opens the settings screen', (tester) async {
       await _openProfile(tester, const Size(402, 874));
 
-      final notifications = find.text('Notifications');
-      await _scrollTo(tester, notifications);
-      await tester.tap(notifications);
+      // The Settings tile in quick access.
+      final settings = find.text('Settings');
+      await _scrollTo(tester, settings);
+      await tester.tap(settings);
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       expect(find.text('Settings'), findsOneWidget);
       expect(find.text('Consultation updates'), findsOneWidget);
       expect(find.text('Offers and health tips'), findsOneWidget);
+      // Language and appearance moved here from the profile.
+      expect(find.text('Appearance'), findsOneWidget);
+    });
+
+    testWidgets('the gear in the header opens settings too', (tester) async {
+      await _openProfile(tester, const Size(402, 874));
+
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Consultation updates'), findsOneWidget);
     });
 
     testWidgets('the medical card opens the record and folds back the save', (

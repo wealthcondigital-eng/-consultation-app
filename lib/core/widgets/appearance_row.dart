@@ -6,7 +6,6 @@ import '../responsive/app_sizing.dart';
 import '../theme/app_colors.dart';
 import '../theme/theme_controller.dart';
 import '../l10n/tr.dart';
-import 'app_button.dart';
 
 /// The profile row that picks light, dark or the phone's own setting.
 ///
@@ -34,11 +33,9 @@ class AppearanceRow extends StatelessWidget {
   }
 }
 
-/// System default, Light, Dark — chosen in the sheet and applied on Done.
-///
-/// Not on tap: the whole app repainting under a finger that is still deciding
-/// read as a flash, and closing the sheet any other way keeps the theme the
-/// person already had.
+/// System default, Light, Dark — applied the moment one is tapped, and the
+/// sheet closes with it. One tap is the whole job; a Done button after it was
+/// a second step people missed, and left them wondering why nothing changed.
 class AppearanceSheet extends StatefulWidget {
   const AppearanceSheet({super.key});
 
@@ -61,11 +58,8 @@ class AppearanceSheet extends StatefulWidget {
 class _AppearanceSheetState extends State<AppearanceSheet> {
   final ThemeController _theme = sl<ThemeController>();
 
-  /// What is ticked in the sheet, not yet applied.
-  late ThemeMode _pending = _theme.mode;
-
-  void _done() {
-    if (_pending != _theme.mode) _theme.setMode(_pending);
+  void _choose(ThemeMode mode) {
+    if (mode != _theme.mode) _theme.setMode(mode);
     Navigator.of(context).pop();
   }
 
@@ -116,13 +110,11 @@ class _AppearanceSheetState extends State<AppearanceSheet> {
                 for (final mode in ThemeMode.values) ...[
                   _ModeOption(
                     mode: mode,
-                    selected: _pending == mode,
-                    onTap: () => setState(() => _pending = mode),
+                    selected: _theme.mode == mode,
+                    onTap: () => _choose(mode),
                   ),
                   SizedBox(height: sizing.spacingXs),
                 ],
-                SizedBox(height: sizing.spacingSm),
-                AppButton.primary(label: 'Done', onPressed: _done),
               ],
             ),
           ),

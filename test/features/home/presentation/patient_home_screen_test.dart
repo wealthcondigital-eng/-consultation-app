@@ -420,7 +420,7 @@ void main() {
       expect(last, greaterThan(speciality2));
     });
 
-    testWidgets('an update raises the sheet once, Later moves it to profile', (
+    testWidgets('an update raises the sheet once, Not now moves it to profile', (
       tester,
     ) async {
       await _openHome(tester, const Size(402, 874));
@@ -431,7 +431,7 @@ void main() {
       expect(find.byType(AppUpdateSheet), findsOneWidget);
       expect(find.text('A new version is ready'), findsOneWidget);
 
-      await tester.tap(find.text('Later'));
+      await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
       expect(find.byType(AppUpdateSheet), findsNothing);
       expect(sl<AppUpdateController>().isDismissed, isTrue);

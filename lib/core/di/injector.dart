@@ -251,8 +251,14 @@ void configureDependencies({AppBackend backend = AppBackend.fake}) {
       () => AppUpdateController(
         // Version name and "What's new" for the popup. Unauthenticated, so
         // it works before a session is restored.
-        latestRelease: () async => sl.isRegistered<ApiClient>()
-            ? await sl<ApiClient>().get('/app/latest', signalsExpiry: false)
+        // Also whether this build must update (immediate) or may wait.
+        latestRelease: (current) async => sl.isRegistered<ApiClient>()
+            ? await sl<ApiClient>().get(
+                current == null
+                    ? '/app/latest'
+                    : '/app/latest?current=$current',
+                signalsExpiry: false,
+              )
             : null,
       ),
     )

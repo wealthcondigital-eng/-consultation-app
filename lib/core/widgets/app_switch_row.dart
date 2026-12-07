@@ -17,6 +17,7 @@ class AppSwitchRow extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.description,
+    this.icon,
     this.isBusy = false,
     this.isCritical = false,
     this.showDivider = true,
@@ -31,6 +32,9 @@ class AppSwitchRow extends StatelessWidget {
 
   /// One or two lines under the label, saying what the switch actually does.
   final String? description;
+
+  /// An optional glyph in a tinted tile at the start of the row.
+  final IconData? icon;
 
   /// True while this row's write is in flight. The switch is replaced by a
   /// spinner rather than left tappable mid-request.
@@ -49,6 +53,7 @@ class AppSwitchRow extends StatelessWidget {
     final description = this.description;
     final onChanged = this.onChanged;
     final warns = isCritical && !value;
+    final icon = this.icon;
 
     return Column(
       children: [
@@ -62,6 +67,27 @@ class AppSwitchRow extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (icon != null) ...[
+                  Container(
+                    width: sizing.r(36),
+                    height: sizing.r(36),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: value
+                          ? AppColors.primarySurface
+                          : AppColors.surfaceMuted,
+                      borderRadius: BorderRadius.circular(sizing.radiusSm),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: sizing.iconSm,
+                      color: value
+                          ? AppColors.primaryVivid
+                          : AppColors.textTertiary,
+                    ),
+                  ),
+                  SizedBox(width: sizing.spacingSm),
+                ],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

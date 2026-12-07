@@ -104,7 +104,7 @@ class AppBottomNavBar<T> extends StatelessWidget {
               // grey; real glass keeps the hue of what it sits over.
               filter: ui.ImageFilter.compose(
                 outer: const ColorFilter.matrix(_saturate),
-                inner: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                inner: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
               ),
               child: CustomPaint(
                 foregroundPainter: _RimPainter(
@@ -112,7 +112,14 @@ class AppBottomNavBar<T> extends StatelessWidget {
                   isDark: isDark,
                   // In light mode white glass over white cards has no edge
                   // of its own; a faint dark line gives it one.
-                  outline: isDark ? null : const Color(0x1F0C2B2D),
+                  outline: isDark ? null : const Color(0x1A0C2B2D),
+                ),
+                // The light the glass catches: a sheen over its upper half and
+                // a faint glow where its lower edge bends the page beneath.
+                // Painted under the items, so icons stay crisp on top.
+                painter: _SheenPainter(
+                  radius: sizing.radiusPill,
+                  isDark: isDark,
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -121,10 +128,11 @@ class AppBottomNavBar<T> extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: isDark
-                          ? const [Color(0x8C2A3436), Color(0x73161D1F)]
-                          // Frosted enough to read over busy content, with a
-                          // cool hint so it is not the same white as a card.
-                          : const [Color(0xD1FFFFFF), Color(0xBDF2F7F7)],
+                          ? const [Color(0x7A2A3436), Color(0x66161D1F)]
+                          // See-through enough that the page moves behind it,
+                          // frosted enough that a label over a busy card still
+                          // reads; a cool hint so it is not a card's white.
+                          : const [Color(0xB3FFFFFF), Color(0x99EEF5F5)],
                     ),
                   ),
                   child: Padding(
@@ -244,9 +252,11 @@ class _Lens extends StatelessWidget {
       foregroundPainter: _RimPainter(
         radius: radius,
         isDark: isDark,
-        strength: 0.8,
-        outline: isDark ? null : primary.withValues(alpha: 0.22),
+        strength: isDark ? 1.1 : 1,
+        outline: isDark ? null : primary.withValues(alpha: 0.20),
       ),
+      // A droplet: its own highlight across the top, brighter than the pane's.
+      painter: _SheenPainter(radius: radius, isDark: isDark, strength: 1.4),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(radius),
@@ -263,8 +273,8 @@ class _Lens extends StatelessWidget {
                 // One clean tint rather than white fading into teal, which
                 // read as a smudge on a light ground.
                 : [
-                    primary.withValues(alpha: 0.13),
-                    primary.withValues(alpha: 0.17),
+                    primary.withValues(alpha: 0.12),
+                    primary.withValues(alpha: 0.20),
                   ],
           ),
         ),
@@ -439,6 +449,79 @@ class _RimPainter extends CustomPainter {
       old.isDark != isDark ||
       old.strength != strength ||
       old.outline != outline;
+}
+
+/// Light on the glass: a sheen that fades down from the top edge over the
+/// upper part, and a faint glow along the bottom edge — the band where a real
+/// pane bends what is behind it. Clipped to the pill.
+class _SheenPainter extends CustomPainter {
+  const _SheenPainter({
+    required this.radius,
+    required this.isDark,
+    this.strength = 1,
+  });
+
+  final double radius;
+  final bool isDark;
+  final double strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    final top = (isDark ? 0.10 : 0.55) * strength;
+    final bottom = (isDark ? 0.05 : 0.30) * strength;
+
+    canvas.save();
+    canvas.clipRRect(rrect);
+
+    // The sheen: an inset band, so it reads as a reflection on a curved
+    // surface rather than a flat wash.
+    final sheen = Rect.fromLTWH(
+      size.height * 0.18,
+      1.5,
+      size.width - size.height * 0.36,
+      size.height * 0.48,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(sheen, Radius.circular(size.height * 0.24)),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: top.clamp(0.0, 1.0)),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(sheen),
+    );
+
+    // The caustic along the bottom edge.
+    final glow = Rect.fromLTWH(
+      0,
+      size.height * 0.7,
+      size.width,
+      size.height * 0.3,
+    );
+    canvas.drawRect(
+      glow,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0),
+            Colors.white.withValues(alpha: bottom.clamp(0.0, 1.0)),
+          ],
+        ).createShader(glow),
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SheenPainter old) =>
+      old.radius != radius || old.isDark != isDark || old.strength != strength;
 }
 
 /// A soft drop shadow drawn only outside the pill.

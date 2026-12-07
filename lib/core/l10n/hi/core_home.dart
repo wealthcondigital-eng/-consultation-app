@@ -443,4 +443,52 @@ const Map<String, String> hiCoreHome = {
       'जनरल फ़िज़िशियन आपको सही राह बता सकते हैं।',
   'Not sure which one? See all doctors':
       'पता नहीं कौन-सा चुनें? सभी डॉक्टर देखें',
+  // Profile, settings, delete account, past consultations (2026-12-07)
+  'Email us to delete': 'हटाने के लिए हमें ईमेल करें',
+  'Want to delete your account?': 'अपना अकाउंट हटाना चाहते हैं?',
+  'Please contact {email} from your email. Mention your registered phone number and we will delete your account and its data.':
+      'कृपया अपने ईमेल से {email} पर संपर्क करें। अपना रजिस्टर्ड फ़ोन नंबर लिखें, हम आपका अकाउंट और उसका डेटा हटा देंगे।',
+  'Your profile and photo': 'आपकी प्रोफ़ाइल और फ़ोटो',
+  'Your reports and medical history': 'आपकी रिपोर्ट और मेडिकल हिस्ट्री',
+  'Your sign-in and account details': 'आपका साइन-इन और अकाउंट विवरण',
+  'Make the app work your way': 'ऐप को अपने हिसाब से चलाएँ',
+  '{on} of {total} notifications on': '{total} में से {on} नोटिफ़िकेशन चालू',
+  'Preferences': 'पसंद',
+  'Your data stays private': 'आपका डेटा निजी रहता है',
+  'Edit your name and details from your profile, and your reports from Medical Records. Your phone number is your sign-in and cannot be changed here.':
+      'अपना नाम और विवरण प्रोफ़ाइल से, और रिपोर्ट मेडिकल रिकॉर्ड से बदलें। आपका फ़ोन नंबर ही आपका साइन-इन है और इसे यहाँ बदला नहीं जा सकता।',
+  'Notifications, language and appearance': 'नोटिफ़िकेशन, भाषा और थीम',
+  'Help & Legal': 'मदद और कानूनी जानकारी',
+  'Email us, or the grievance officer': 'हमें या शिकायत अधिकारी को ईमेल करें',
+  'Email us to close your account': 'अकाउंट बंद करने के लिए हमें ईमेल करें',
+  'Rated {stars}/5': 'रेटिंग {stars}/5',
+  'Fee': 'फ़ीस',
+  'Consult {name} again': '{name} से फिर परामर्श लें',
+  // Updater redesign (2026-12-08)
+  'About a minute': 'लगभग एक मिनट',
+  'Nothing is lost': 'कुछ भी नहीं खोएगा',
+  'Keep using the app': 'ऐप चलाते रहें',
+  'downloaded': 'डाउनलोड हुआ',
+  'Download': 'डाउनलोड',
+  'Install': 'इंस्टॉल',
+  'Restart': 'रीस्टार्ट',
+  'The download stopped. A steady Wi-Fi or mobile connection usually fixes it.':
+      'डाउनलोड रुक गया। स्थिर वाई-फ़ाई या मोबाइल कनेक्शन से यह आम तौर पर ठीक हो जाता है।',
+  // Profile + updater redesign, round 2 (2026-12-08)
+  'My profile': 'मेरी प्रोफ़ाइल',
+  '{n} yrs': '{n} साल',
+  'Upcoming and past': 'आने वाले और पिछले',
+  'Alerts & language': 'सूचनाएँ और भाषा',
+  'Help & support': 'मदद और सहायता',
+  'Email our team': 'हमारी टीम को ईमेल करें',
+  'Update required': 'अपडेट ज़रूरी है',
+  'Update to continue': 'जारी रखने के लिए अपडेट करें',
+  'Keep the app open. It restarts by itself when it’s done.':
+      'ऐप खुला रखें। पूरा होने पर यह अपने आप फिर से शुरू हो जाएगा।',
+  'This version is no longer supported. Update to keep consulting with your doctors.':
+      'यह वर्शन अब समर्थित नहीं है। अपने डॉक्टरों से परामर्श जारी रखने के लिए अपडेट करें।',
+  'Installing': 'इंस्टॉल हो रहा है',
+  'Downloading': 'डाउनलोड हो रहा है',
+  'About a minute · Your account and records stay safe':
+      'लगभग एक मिनट · आपका खाता और रिकॉर्ड सुरक्षित रहेंगे',
 };

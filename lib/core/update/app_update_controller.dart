@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 /// Where an in-app update has got to.
 enum AppUpdatePhase {
@@ -26,12 +27,20 @@ enum AppUpdatePhase {
 
 /// Google Play in-app updates, through `AppUpdateBridge.kt` — no plugin.
 ///
-/// Flexible by default: the patient keeps using the app while the update
-/// downloads, watches the banner fill to 100%, and the app then installs and
-/// restarts itself. An update marked high-priority in the Play Console
-/// (priority 4 or 5) is [isRequired]: its banner cannot be dismissed.
+/// Two modes, chosen per release on the server (`POST /admin/app-updates/mode`,
+/// or `scripts/set-update-mode.sh`):
+///
+///  - **flexible** — a sheet the user can put off with Later. Accepted, the
+///    update downloads while they keep using the app, then installs and
+///    restarts it.
+///  - **immediate** — [isRequired]. `AppUpdateGate` covers the whole app until
+///    it is updated, and Update now hands over to Play's own full-screen
+///    update, which installs and restarts the app.
+///
+/// A release marked high-priority in the Play Console (4 or 5) is immediate
+/// too.
 class AppUpdateController extends ChangeNotifier {
-  AppUpdateController({bool? supported, this.latestRelease})
+  AppUpdateController({bool? supported, this.latestRelease, this.currentBuild})
     : _supported =
           supported ??
           (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
@@ -39,7 +48,18 @@ class AppUpdateController extends ChangeNotifier {
   /// Reads `GET /app/latest` — the version name and Play's "What's new" for
   /// the newest release — so the popup can say which version it is offering.
   /// Optional: without it, or when it fails, the popup reads generically.
-  final Future<Map<String, Object?>?> Function()? latestRelease;
+  ///
+  /// Given the build the phone is on, so the server can say whether this
+  /// phone must update (`requiredMode`).
+  final Future<Map<String, Object?>?> Function(int? currentBuild)?
+  latestRelease;
+
+  /// The installed build and version name. Defaults to package_info.
+  final Future<(int?, String?)> Function()? currentBuild;
+
+  /// `1.0.20` — the version on this phone, for "1.0.20 → 1.0.21".
+  String? _currentVersionName;
+  String? get currentVersionName => _currentVersionName;
 
   /// `1.0.17`, when the server knows the release Play is offering.
   String? _versionName;
@@ -74,10 +94,13 @@ class AppUpdateController extends ChangeNotifier {
   /// 0–1 while downloading; 1 once installing.
   double get progress => _progress;
 
-  bool _isRequired = false;
+  bool _playRequired = false;
+  bool _serverRequired = false;
+  bool _immediateAllowed = false;
 
-  /// High priority on Play: the banner stays until the update is taken.
-  bool get isRequired => _isRequired;
+  /// Immediate: the app is blocked until the update is taken. Set on the
+  /// server, or by a high priority on Play.
+  bool get isRequired => _playRequired || _serverRequired;
 
   bool _dismissed = false;
 
@@ -154,7 +177,8 @@ class AppUpdateController extends ChangeNotifier {
       }
 
       final priority = (info['priority'] as num?)?.toInt() ?? 0;
-      _isRequired = priority >= 4;
+      _playRequired = priority >= 4;
+      _immediateAllowed = info['immediateAllowed'] == true;
       _availableVersionCode = (info['availableVersionCode'] as num?)?.toInt();
       await _readRelease();
       _phase = info['downloaded'] == true
@@ -178,8 +202,15 @@ class AppUpdateController extends ChangeNotifier {
     if (read == null) return;
 
     try {
-      final release = (await read())?['release'];
+      final (build, installedName) = await _installed();
+      _currentVersionName = installedName;
+
+      final release = (await read(build))?['release'];
       if (release is! Map) return;
+
+      // Whether this phone must update holds whichever build Play offers: it
+      // is about the build the phone is on, not the one on offer.
+      _serverRequired = release['requiredMode'] == 'immediate';
 
       final code = (release['versionCode'] as num?)?.toInt();
       if (_availableVersionCode != null && code != _availableVersionCode) {
@@ -203,6 +234,17 @@ class AppUpdateController extends ChangeNotifier {
     }
   }
 
+  Future<(int?, String?)> _installed() async {
+    final read = currentBuild;
+    if (read != null) return read();
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return (int.tryParse(info.buildNumber), info.version);
+    } catch (_) {
+      return (null, null);
+    }
+  }
+
   /// The banner's Update button.
   Future<void> start() async {
     if (_phase != AppUpdatePhase.available && _phase != AppUpdatePhase.failed) {
@@ -215,7 +257,12 @@ class AppUpdateController extends ChangeNotifier {
 
     try {
       final started =
-          await _methods.invokeMethod<bool>('start', {'immediate': false}) ??
+          await _methods.invokeMethod<bool>('start', {
+            // Required: Play's own full-screen update, which cannot be put
+            // in the background. Where Play does not allow that for this
+            // release, the flexible download under the gate does the job.
+            'immediate': isRequired && _immediateAllowed,
+          }) ??
           false;
       if (!started) _back();
     } on PlatformException {
@@ -228,7 +275,7 @@ class AppUpdateController extends ChangeNotifier {
 
   /// "Later" on the sheet. The offer moves to the profile until next launch.
   void dismiss() {
-    if (_isRequired) return;
+    if (isRequired) return;
     _dismissed = true;
     notifyListeners();
   }
@@ -290,10 +337,20 @@ class AppUpdateController extends ChangeNotifier {
 
   /// For tests: drive the banner without a platform.
   @visibleForTesting
-  void debugSet(AppUpdatePhase phase, {double progress = 0, bool? required}) {
+  void debugSet(
+    AppUpdatePhase phase, {
+    double progress = 0,
+    bool? required,
+    String? versionName,
+    String? currentVersionName,
+    List<String>? releaseNotes,
+  }) {
     _phase = phase;
     _progress = progress;
-    if (required != null) _isRequired = required;
+    if (required != null) _serverRequired = required;
+    if (versionName != null) _versionName = versionName;
+    if (currentVersionName != null) _currentVersionName = currentVersionName;
+    if (releaseNotes != null) _releaseNotes = releaseNotes;
     notifyListeners();
   }
 

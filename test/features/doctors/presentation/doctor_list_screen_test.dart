@@ -164,8 +164,11 @@ void main() {
       // otherwise the assertion would hold whether or not the sort ran.
       await _openList(tester, const Size(402, 874), speciality: null);
 
+      // Every card is built, though the last starts below a phone's fold.
       List<int> fees() => tester
-          .widgetList<DoctorListCard>(find.byType(DoctorListCard))
+          .widgetList<DoctorListCard>(
+            find.byType(DoctorListCard, skipOffstage: false),
+          )
           .map((card) => card.doctor.consultationFee)
           .toList();
 
@@ -257,7 +260,11 @@ void main() {
 
       expect(find.text('Verified Doctors'), findsOneWidget);
       expect(find.text('Search doctors'), findsOneWidget);
-      expect(find.byType(DoctorListCard), findsNWidgets(5));
+      // All five are built; the last starts below the fold on a phone.
+      expect(
+        find.byType(DoctorListCard, skipOffstage: false),
+        findsNWidgets(5),
+      );
     });
 
     testWidgets('a speciality tile on home opens its listing', (tester) async {

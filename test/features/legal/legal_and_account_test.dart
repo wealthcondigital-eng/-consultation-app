@@ -87,26 +87,20 @@ void main() {
       await _open(tester, AppRoutes.deleteAccount, const Size(402, 874));
 
       expect(find.text('This cannot be undone'), findsOneWidget);
-      // What is kept, and the 24-hour wait, are in the notice rather than here.
+      // What is kept is in the notice rather than here.
       expect(find.text('What happens to your data'), findsOneWidget);
     });
 
-    testWidgets('the button asks again before anything is deleted', (
+    testWidgets('asks the patient to email support, with no delete button', (
       tester,
     ) async {
       await _open(tester, AppRoutes.deleteAccount, const Size(402, 874));
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete my account'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Delete your account?'), findsOneWidget);
-
-      // Backing out leaves the account, and the screen, as they were.
-      await tester.tap(find.text('Keep my account'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Delete your account?'), findsNothing);
-      expect(find.text('This cannot be undone'), findsOneWidget);
+      // Deletion is handled by email to support, by the business's decision.
+      expect(find.text('admin@nesliferesearch.com'), findsOneWidget);
+      expect(find.text('Email us to delete'), findsOneWidget);
+      expect(find.text('Delete my account'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 }

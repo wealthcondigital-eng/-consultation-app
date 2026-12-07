@@ -349,4 +349,20 @@ const Map<String, String> hiBookingCall = {
   // ---------------------------------------------------------------------------
   'Recording': 'रिकॉर्डिंग',
   'Uploading recording…': 'रिकॉर्डिंग अपलोड हो रही है…',
+  // Doctor search
+  'Try another name or speciality, or clear the filters.':
+      'कोई दूसरा नाम या स्पेशियलिटी आज़माएँ, या फ़िल्टर हटाएँ।',
+  'Check back in a little while, or try another speciality.':
+      'थोड़ी देर बाद फिर देखें, या कोई दूसरी स्पेशियलिटी आज़माएँ।',
+  '1 doctor': '1 डॉक्टर',
+  '{count} doctors': '{count} डॉक्टर',
+  '{count} available now': '{count} अभी उपलब्ध',
+  'Browse by speciality': 'स्पेशियलिटी से खोजें',
+  'Heart': 'दिल',
+  'Children': 'बच्चे',
+  'Skin': 'त्वचा',
+  'Teeth': 'दाँत',
+  'Mind': 'मन',
+  'Bones': 'हड्डियाँ',
+  "Women's health": 'महिला स्वास्थ्य',
 };

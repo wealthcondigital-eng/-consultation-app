@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/error/failure.dart';
-import '../../../../core/format/app_date_format.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_bottom_nav_bar.dart';
@@ -13,11 +12,9 @@ import '../../../../core/update/app_update_prompt.dart';
 import '../../../../core/widgets/app_confirm_dialog.dart';
 import '../../../../core/widgets/app_refresh_indicator.dart';
 import '../../../../core/widgets/app_snackbar.dart';
-import '../../../../core/widgets/remote_avatar.dart';
 import '../../../../core/widgets/responsive_page.dart';
 import '../../../appointments/domain/entities/appointment.dart';
 import '../../../appointments/presentation/screens/appointments_screen.dart';
-import '../../../appointments/presentation/widgets/appointment_card.dart';
 import '../../../call/presentation/screens/call_screen.dart';
 import '../../../consultation/domain/usecases/answer_consultations.dart';
 import '../../../consultation/presentation/controllers/doctor_search_session.dart';
@@ -31,6 +28,7 @@ import '../controllers/patient_home_controller.dart';
 import '../widgets/active_consultation_banner.dart';
 import '../widgets/consult_consent_dialog.dart';
 import '../../../recordings/presentation/screens/recordings_chat_screen.dart';
+import '../widgets/past_consultation_cards.dart';
 import '../widgets/patient_nav_bar.dart';
 import '../widgets/patient_greeting_header.dart';
 import '../widgets/quick_action_card.dart';
@@ -433,19 +431,18 @@ class _HomeBody extends StatelessWidget {
                   title: 'Last consultation',
                   actionLabel: 'History',
                   onActionTap: onSeeAppointments,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppointmentCard(
-                        appointment: last,
-                        onRejoin: isJoining ? null : () => onRejoin(last),
-                        onViewReceipt: () => Navigator.of(context).pushNamed(
-                          AppRoutes.consultationReceipt,
-                          arguments: last,
-                        ),
-                        onOpenChat: () => openRecordingsChat(context, last),
-                      ),
-                    ],
+                  child: LastConsultationCard(
+                    appointment: last,
+                    onRejoin: isJoining ? null : () => onRejoin(last),
+                    onViewReceipt: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRoutes.consultationReceipt, arguments: last),
+                    // Back to the same doctor when the record says who it
+                    // was; otherwise to the directory.
+                    onConsultAgain: last.counterpartId == null
+                        ? () => _openDoctors(context, null)
+                        : () => _openDoctor(context, last),
+                    onOpenChat: () => openRecordingsChat(context, last),
                   ),
                 ),
               ],
@@ -751,7 +748,7 @@ class _RecentDoctorsRow extends StatelessWidget {
     final sizing = context.sizing;
 
     return SizedBox(
-      height: sizing.r(168),
+      height: sizing.r(138),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
@@ -760,108 +757,13 @@ class _RecentDoctorsRow extends StatelessWidget {
         itemBuilder: (context, index) {
           final appointment = appointments[index];
           return SizedBox(
-            width: sizing.r(148),
-            child: _RecentDoctorCard(
+            width: sizing.r(200),
+            child: RecentDoctorCard(
               appointment: appointment,
               onTap: () => onTap(appointment),
             ),
           );
         },
-      ),
-    );
-  }
-}
-
-class _RecentDoctorCard extends StatelessWidget {
-  const _RecentDoctorCard({required this.appointment, required this.onTap});
-
-  final Appointment appointment;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-    final radius = BorderRadius.circular(sizing.radiusLg);
-
-    return Material(
-      color: AppColors.surface,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Container(
-          padding: EdgeInsets.all(sizing.spacingSm),
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(width: sizing.hairline, color: AppColors.border),
-          ),
-          child: Column(
-            children: [
-              RemoteAvatar(
-                path: null,
-                initials: initialsOf(appointment.counterpartName),
-                size: sizing.avatarSize,
-                semanticLabel: appointment.counterpartName,
-              ),
-              SizedBox(height: sizing.spacingXs),
-              Text(
-                appointment.counterpartName,
-                style: sizing.text.cardTitle.copyWith(
-                  fontSize: sizing.sp(13),
-                  fontWeight: FontWeight.w700,
-                ),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                appointment.counterpartSubtitle.isEmpty
-                    ? tr('Doctor')
-                    : tr(appointment.counterpartSubtitle),
-                style: sizing.text.metaLabel,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                tr('Last: {date}', {
-                  'date': AppDateFormat.dayMonth(appointment.occursAt),
-                }),
-                style: sizing.text.metaLabel.copyWith(
-                  color: AppColors.textTertiary,
-                  fontSize: sizing.sp(11),
-                ),
-              ),
-              const Spacer(),
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(vertical: sizing.spacingXxs),
-                decoration: BoxDecoration(
-                  color: AppColors.primarySurface,
-                  borderRadius: BorderRadius.circular(sizing.radiusSm),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.replay_rounded,
-                      size: sizing.iconXs,
-                      color: AppColors.primary,
-                    ),
-                    SizedBox(width: sizing.spacingXxs),
-                    Text(
-                      tr('Consult'),
-                      style: sizing.text.metaLabel.copyWith(
-                        color: AppColors.primaryDeep,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

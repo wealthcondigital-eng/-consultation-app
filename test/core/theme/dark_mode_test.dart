@@ -55,8 +55,8 @@ void main() {
     expect(_pageBackground(tester), AppPalette.light.canvas);
   });
 
-  testWidgets('the profile offers the choice and applies it', (tester) async {
-    await _open(tester, AppRoutes.patientProfile);
+  testWidgets('settings offers the choice and applies it', (tester) async {
+    await _open(tester, AppRoutes.patientSettings);
 
     final row = find.text('Appearance');
     await tester.scrollUntilVisible(
@@ -69,13 +69,8 @@ void main() {
 
     await tester.tap(row);
     await tester.pumpAndSettle();
+    // Applied on the tap itself — there is no Done button.
     await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
-
-    // Ticked, not applied: nothing changes until Done.
-    expect(sl<ThemeController>().mode, ThemeMode.system);
-
-    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
     expect(sl<ThemeController>().mode, ThemeMode.dark);
@@ -92,11 +87,11 @@ void main() {
     expect(second.mode, ThemeMode.dark);
   });
 
-  testWidgets('the appearance sheet applies the choice only on Done', (
+  testWidgets('one tap applies the choice and closes the sheet', (
     tester,
   ) async {
     await sl<ThemeController>().setMode(ThemeMode.dark);
-    await _open(tester, AppRoutes.patientProfile);
+    await _open(tester, AppRoutes.patientSettings);
 
     final row = find.text('Appearance');
     await tester.scrollUntilVisible(
@@ -107,34 +102,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(row);
     await tester.pumpAndSettle();
-
-    // The sheet's own painted surface, the container around its options.
-    Color? sheetColor() {
-      final sheet = tester.widget<AnimatedContainer>(
-        find
-            .ancestor(
-              of: find.text('System default').last,
-              matching: find.byType(AnimatedContainer),
-            )
-            .last,
-      );
-      return (sheet.decoration as BoxDecoration?)?.color;
-    }
-
-    expect(sheetColor(), AppPalette.dark.surface);
+    expect(find.text('System default'), findsOneWidget);
 
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
 
-    // Still dark while the sheet is open: the tap only ticks Light.
-    expect(sheetColor(), AppPalette.dark.surface);
-    expect(sl<ThemeController>().mode, ThemeMode.dark);
-
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-
     expect(sl<ThemeController>().mode, ThemeMode.light);
+    expect(AppColors.isDark, isFalse);
+    // The sheet is gone, and with it the row's own value now reads Light.
     expect(find.text('System default'), findsNothing);
+    expect(find.text('Done'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

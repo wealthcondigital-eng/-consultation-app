@@ -1,84 +1,60 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/router/app_routes.dart';
-import '../../../../core/di/service_locator.dart';
-import '../../../../core/error/failure.dart';
+import '../../../../core/branding/app_brand.dart';
 import '../../../../core/l10n/tr.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/app_confirm_dialog.dart';
+import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/responsive_page.dart';
-import '../../../auth/domain/usecases/sign_out.dart';
-import '../../domain/usecases/delete_patient_account.dart';
+import '../../../legal/domain/entities/legal_document.dart';
 
-/// Ends the account, permanently.
+/// How to close the account: by email to the support address.
 ///
-/// Two things stand between a tap and an erasure: the page says **what goes**
-/// (and links to the notice for what stays), and the dialog behind the button
-/// is the last chance to stop.
-class DeleteAccountScreen extends StatefulWidget {
+/// The business's decision (2026-12-07): deletion is handled by a person, on
+/// request, rather than by a button in the app. The screen says so plainly,
+/// shows the address, and opens a ready-written email in one tap — with a copy
+/// fallback for a phone with no mail app.
+class DeleteAccountScreen extends StatelessWidget {
   const DeleteAccountScreen({super.key});
 
-  @override
-  State<DeleteAccountScreen> createState() => _DeleteAccountScreenState();
-}
+  static final Uri _mailto = Uri(
+    scheme: 'mailto',
+    path: SupportDetails.email,
+    query: _encode({
+      'subject': 'Account deletion request',
+      'body':
+          'Please delete my ${AppBrand.name} account and its data.\n\n'
+          'Registered phone number: ',
+    }),
+  );
 
-class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
-  bool _isDeleting = false;
+  /// `Uri(queryParameters:)` encodes spaces as `+`, which mail apps show
+  /// literally. Percent-encoding keeps the subject readable.
+  static String _encode(Map<String, String> params) => params.entries
+      .map(
+        (e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}',
+      )
+      .join('&');
 
-  Future<void> _delete() async {
-    final confirmed = await AppConfirmDialog.show(
-      context,
-      title: 'Delete your account?',
-      message:
-          'Your profile, photo and reports are erased immediately. This '
-          'cannot be undone.',
-      confirmLabel: 'Delete permanently',
-      cancelLabel: 'Keep my account',
-      icon: Icons.delete_forever_rounded,
-      tone: AppConfirmTone.destructive,
-    );
-
-    if (!confirmed || !mounted) return;
-
-    setState(() => _isDeleting = true);
-
+  Future<void> _email(BuildContext context) async {
+    var opened = false;
     try {
-      await sl<DeletePatientAccount>()();
+      opened = await launchUrl(_mailto);
+    } catch (_) {}
+    if (opened) return;
 
-      // The token is for an account that no longer exists, so it is cleared
-      // whatever the sign-out call answers — the server will refuse it for the
-      // same reason it no longer has a user.
-      await sl<SignOut>()().catchError((Object _) {});
-
-      if (!mounted) return;
-
-      // No waiting period any more: the same number can sign up again
-      // straight away, through the usual code, profile and consent steps.
-      AppSnackBar.success(
+    // No mail app: the address on the clipboard is the next best thing.
+    await Clipboard.setData(const ClipboardData(text: SupportDetails.email));
+    if (context.mounted) {
+      AppSnackBar.info(
         context,
-        tr(
-          'Account deleted. You can sign up again with the same number '
-          'whenever you like.',
-        ),
+        tr('Copied {value}', {'value': SupportDetails.email}),
       );
-
-      // Everything behind this belonged to the account that is gone, so the
-      // whole stack goes rather than being left for a back gesture to reach.
-      await Navigator.of(
-        context,
-      ).pushNamedAndRemoveUntil(AppRoutes.landing, (route) => false);
-    } on Failure catch (failure) {
-      if (!mounted) return;
-      setState(() => _isDeleting = false);
-      AppSnackBar.error(context, failure.message);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _isDeleting = false);
-      AppSnackBar.error(context, const Failure.unexpected().message);
     }
   }
 
@@ -110,7 +86,13 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   sizing.screenPaddingH,
                   sizing.spacingLg,
                 ),
-                children: [const _Notice()],
+                children: [
+                  const _Hero(),
+                  SizedBox(height: sizing.spacingMd),
+                  _AddressCard(onTap: () => _email(context)),
+                  SizedBox(height: sizing.spacingMd),
+                  const _WhatGoes(),
+                ],
               ),
             ),
             Padding(
@@ -120,39 +102,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 sizing.screenPaddingH,
                 sizing.spacingMd,
               ),
-              // Red, and dead only while a deletion is in flight. Built here
-              // rather than as an `AppButton`: the app has no destructive
-              // variant, and a delete button wearing the brand's teal is a
-              // delete button that looks like every other action on the screen.
-              child: FilledButton(
-                onPressed: _isDeleting ? null : _delete,
-                style: FilledButton.styleFrom(
-                  minimumSize: Size.fromHeight(sizing.buttonHeight),
-                  backgroundColor: AppColors.danger,
-                  disabledBackgroundColor: AppColors.danger.withValues(
-                    alpha: 0.35,
-                  ),
-                  foregroundColor: Colors.white,
-                  disabledForegroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(sizing.radiusMd),
-                  ),
-                ),
-                child: _isDeleting
-                    ? SizedBox.square(
-                        dimension: sizing.iconSm,
-                        child: const CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation(Colors.white),
-                        ),
-                      )
-                    : Text(
-                        tr('Delete my account'),
-                        style: sizing.text.buttonLabel.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+              child: AppButton.primary(
+                label: 'Email us to delete',
+                leading: const Icon(Icons.mail_outline_rounded),
+                onPressed: () => _email(context),
               ),
             ),
           ],
@@ -162,17 +115,144 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   }
 }
 
-/// The one line that has to be on this screen, and a way to the rest.
-///
-/// What is kept, what is erased, and why are
-/// all in the Data Protection Notice this links to, rather than stacked here
-/// in front of someone who has already decided.
-class _Notice extends StatelessWidget {
-  const _Notice();
+/// The one thing the screen has to say.
+class _Hero extends StatelessWidget {
+  const _Hero();
 
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
+
+    return Container(
+      padding: EdgeInsets.all(sizing.cardPadding),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(sizing.radiusLg),
+        border: Border.all(color: AppColors.border, width: sizing.hairline),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: sizing.r(64),
+            height: sizing.r(64),
+            decoration: BoxDecoration(
+              color: AppColors.dangerSurface,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.person_remove_rounded,
+              size: sizing.r(30),
+              color: AppColors.danger,
+            ),
+          ),
+          SizedBox(height: sizing.spacingMd),
+          Text(
+            tr('Want to delete your account?'),
+            textAlign: TextAlign.center,
+            style: sizing.text.cardTitleLarge.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          SizedBox(height: sizing.spacingXs),
+          Text(
+            tr(
+              'Please contact {email} from your email. Mention your '
+              'registered phone number and we will delete your account and '
+              'its data.',
+              {'email': SupportDetails.email},
+            ),
+            textAlign: TextAlign.center,
+            style: sizing.text.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The address itself, large enough to read out and tappable to write to.
+class _AddressCard extends StatelessWidget {
+  const _AddressCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final radius = BorderRadius.circular(sizing.radiusLg);
+
+    return Material(
+      color: AppColors.primarySurface,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Padding(
+          padding: EdgeInsets.all(sizing.spacingMd),
+          child: Row(
+            children: [
+              Container(
+                width: sizing.r(40),
+                height: sizing.r(40),
+                decoration: BoxDecoration(
+                  gradient: AppColors.brandSweep,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.alternate_email_rounded,
+                  size: sizing.iconSm,
+                  color: AppColors.onBrand,
+                ),
+              ),
+              SizedBox(width: sizing.spacingSm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Email'),
+                      style: sizing.text.metaLabel.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    Text(
+                      SupportDetails.email,
+                      style: sizing.text.cardTitle.copyWith(
+                        color: AppColors.primaryDeep,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.open_in_new_rounded,
+                size: sizing.iconSm,
+                color: AppColors.primary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What deletion erases, and a way to the notice for the rest.
+class _WhatGoes extends StatelessWidget {
+  const _WhatGoes();
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    const items = [
+      (Icons.person_outline_rounded, 'Your profile and photo'),
+      (Icons.folder_open_rounded, 'Your reports and medical history'),
+      (Icons.badge_outlined, 'Your sign-in and account details'),
+    ];
 
     return Container(
       padding: EdgeInsets.all(sizing.cardPadding),
@@ -186,7 +266,7 @@ class _Notice extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.delete_outline_rounded,
+                Icons.warning_amber_rounded,
                 size: sizing.iconSm,
                 color: AppColors.danger,
               ),
@@ -199,15 +279,21 @@ class _Notice extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: sizing.spacingXs),
-          Text(
-            tr(
-              'Your profile, photo, reports and medical history will be '
-              'permanently erased.',
-            ),
-            style: sizing.text.bodySmall,
-          ),
           SizedBox(height: sizing.spacingSm),
+          for (final (icon, label) in items)
+            Padding(
+              padding: EdgeInsets.only(bottom: sizing.spacingXs),
+              child: Row(
+                children: [
+                  Icon(icon, size: sizing.iconSm, color: AppColors.danger),
+                  SizedBox(width: sizing.spacingSm),
+                  Expanded(
+                    child: Text(tr(label), style: sizing.text.bodySmall),
+                  ),
+                ],
+              ),
+            ),
+          SizedBox(height: sizing.spacingXs),
           GestureDetector(
             onTap: () =>
                 Navigator.of(context).pushNamed(AppRoutes.dataProtection),

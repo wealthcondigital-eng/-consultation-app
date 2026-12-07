@@ -9,7 +9,6 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_note_field.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/responsive_page.dart';
-import '../../domain/entities/medical_history.dart';
 import '../../domain/usecases/manage_medical_history.dart';
 import '../controllers/medical_history_controller.dart';
 import '../widgets/medical_reports_section.dart';
@@ -198,8 +197,6 @@ class _Body extends StatelessWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final history = controller.history;
-
     return ListView(
       padding: EdgeInsets.fromLTRB(
         sizing.screenPaddingH,
@@ -208,8 +205,6 @@ class _Body extends StatelessWidget {
         sizing.spacingXl,
       ),
       children: [
-        _Intro(history: history),
-        SizedBox(height: sizing.spacingLg),
         // First, because it is what a doctor actually reads: a prescription
         // or a lab report says what the condition is in terms they trust, and
         // the typed lists of conditions, medication, allergies and procedures
@@ -224,13 +219,16 @@ class _Body extends StatelessWidget {
         SizedBox(height: sizing.spacingLg),
         ProfileSection(
           title: 'Note for your doctor',
-          child: AppNoteField(
-            label: 'Notes',
-            hint:
-                'Optional — e.g. a drug allergy, or a medicine you take daily.',
-            controller: notes,
-            maxLength: ManageMedicalHistory.maxNotesLength,
-            onChanged: controller.setNotes,
+          child: _NoteCard(
+            child: AppNoteField(
+              label: 'Notes',
+              hint:
+                  'Optional — e.g. a drug allergy, or a medicine you take '
+                  'daily.',
+              controller: notes,
+              maxLength: ManageMedicalHistory.maxNotesLength,
+              onChanged: controller.setNotes,
+            ),
           ),
         ),
       ],
@@ -238,60 +236,61 @@ class _Body extends StatelessWidget {
   }
 }
 
-/// What this record is for, said once at the top.
-///
-/// Worth the space: a patient asked for their conditions without being told who
-/// reads them will either leave it blank or over-share. It names the audience,
-/// and it names the length.
-class _Intro extends StatelessWidget {
-  const _Intro({required this.history});
+/// The note, in a card with one line on why it is worth writing: the doctor
+/// reads it before the call starts.
+class _NoteCard extends StatelessWidget {
+  const _NoteCard({required this.child});
 
-  final MedicalHistory history;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
 
     return Container(
-      width: double.infinity,
       padding: EdgeInsets.all(sizing.cardPadding),
       decoration: BoxDecoration(
-        color: AppColors.infoSurface,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(sizing.radiusLg),
-        border: Border.all(
-          width: sizing.hairline,
-          color: AppColors.consultAccent.border,
-        ),
+        border: Border.all(width: sizing.hairline, color: AppColors.border),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.medical_information_rounded,
-                size: sizing.iconSm,
-                color: AppColors.primaryVivid,
+              Container(
+                width: sizing.r(36),
+                height: sizing.r(36),
+                decoration: BoxDecoration(
+                  color: AppColors.warningSurface,
+                  borderRadius: BorderRadius.circular(sizing.radiusSm),
+                ),
+                child: Icon(
+                  Icons.edit_note_rounded,
+                  size: sizing.iconMd,
+                  color: AppColors.warning,
+                ),
               ),
-              SizedBox(width: sizing.spacingXs),
+              SizedBox(width: sizing.spacingSm),
               Expanded(
                 child: Text(
-                  tr('Shared with the doctor you consult'),
-                  style: sizing.text.cardTitle.copyWith(
-                    color: AppColors.primaryVivid,
+                  tr(
+                    'Your doctor reads this before the call. Mention '
+                    'allergies, daily medicines or anything they should '
+                    'know.',
+                  ),
+                  style: sizing.text.bodySmall.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.4,
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: sizing.spacingXs),
-          Text(
-            tr(
-              'Upload your prescriptions, lab reports and scans. Only a doctor '
-              'in a consultation with you can see them.',
-            ),
-            style: sizing.text.legalBody,
-          ),
+          SizedBox(height: sizing.spacingSm),
+          child,
         ],
       ),
     );

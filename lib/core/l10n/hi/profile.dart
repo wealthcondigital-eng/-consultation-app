@@ -247,4 +247,12 @@ const Map<String, String> hiProfile = {
   'Your account has been deleted.': 'आपका अकाउंट डिलीट हो गया है।',
   'Account deleted. You can sign up again with the same number whenever you like.':
       'अकाउंट डिलीट हो गया। आप जब चाहें उसी नंबर से फिर से साइन अप कर सकते हैं।',
+  // Medical records screen
+  'Your health records': 'आपके हेल्थ रिकॉर्ड',
+  'Reports': 'रिपोर्ट',
+  'Private to you and your doctor': 'सिर्फ़ आपके और आपके डॉक्टर के लिए',
+  'Image': 'फ़ोटो',
+  'Gallery': 'गैलरी',
+  'Your doctor reads this before the call. Mention allergies, daily medicines or anything they should know.':
+      'आपके डॉक्टर कॉल से पहले इसे पढ़ते हैं। एलर्जी, रोज़ की दवाइयाँ या कोई भी ज़रूरी बात लिखें।',
 };

@@ -24,7 +24,12 @@ class PatientStatsCard extends StatelessWidget {
     super.key,
     required this.dashboard,
     required this.onCompleteProfile,
+    this.bare = false,
   });
+
+  /// No card of its own: for sitting inside another card, as the profile's
+  /// header does.
+  final bool bare;
 
   final PatientDashboard dashboard;
 
@@ -37,12 +42,14 @@ class PatientStatsCard extends StatelessWidget {
     final sizing = context.sizing;
 
     return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(sizing.radiusLg),
-        boxShadow: AppShadows.card,
-      ),
-      clipBehavior: Clip.antiAlias,
+      decoration: bare
+          ? null
+          : BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(sizing.radiusLg),
+              boxShadow: AppShadows.card,
+            ),
+      clipBehavior: bare ? Clip.none : Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

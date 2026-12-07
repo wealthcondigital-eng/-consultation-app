@@ -19,6 +19,7 @@ import '../features/call/presentation/widgets/ongoing_call_bar.dart';
 import '../features/consultation/presentation/screens/consultation_feedback_screen.dart';
 import 'router/app_router.dart';
 import 'router/app_routes.dart';
+import '../core/update/app_update_prompt.dart';
 
 class TeleconsultApp extends StatefulWidget {
   const TeleconsultApp({
@@ -151,11 +152,17 @@ class _TeleconsultAppState extends State<TeleconsultApp> {
             monitor: sl<ConnectivityMonitor>(),
             // The ongoing-call bar sits over every route, so a call left by
             // back stays one tap away wherever the person goes.
-            child: OngoingCallBar(
-              activeCall: _activeCall,
-              onReturn: _returnToCall,
-              child: _SessionExpiryGate(
-                child: child ?? const SizedBox.shrink(),
+            // An immediate update covers everything under it until it is
+            // installed — but never a call in progress.
+            child: AppUpdateGate(
+              deferWhile: () => _activeCall.isActive,
+              deferChanges: _activeCall,
+              child: OngoingCallBar(
+                activeCall: _activeCall,
+                onReturn: _returnToCall,
+                child: _SessionExpiryGate(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

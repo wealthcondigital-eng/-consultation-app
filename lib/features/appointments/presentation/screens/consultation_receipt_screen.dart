@@ -9,7 +9,6 @@ import '../../../../core/format/app_date_format.dart';
 import '../../../../core/l10n/tr.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/app_top_bar.dart';
@@ -30,8 +29,10 @@ import '../widgets/appointment_card.dart' show PaymentPill;
 ///   which is the only thing that ties this consultation to a line on their
 ///   bank statement.
 ///
-/// Shareable two ways: the whole screen, or just the bill — somebody sending
-/// it to an insurer or an employer wants the bill and nothing around it.
+/// Shared with one tap on the share icon: the whole receipt — outcome, amount
+/// and bill — as one image. It used to offer "bill only" and "full screen" in
+/// a sheet, behind two more buttons at the foot of the screen, and the choice
+/// confused more people than it helped.
 ///
 /// Built from the [Appointment] the list already holds rather than fetching
 /// anything, so it opens instantly and works offline.
@@ -47,7 +48,6 @@ class ConsultationReceiptScreen extends StatefulWidget {
 
 class _ConsultationReceiptScreenState extends State<ConsultationReceiptScreen> {
   final GlobalKey _screenKey = GlobalKey();
-  final GlobalKey _billKey = GlobalKey();
 
   bool _isSharing = false;
 
@@ -98,59 +98,7 @@ class _ConsultationReceiptScreenState extends State<ConsultationReceiptScreen> {
 
   String get _fileStem => 'receipt-${_appointment.id}';
 
-  Future<void> _showShareOptions() async {
-    final sizing = context.sizing;
-
-    final choice = await showModalBottomSheet<_ShareChoice>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      showDragHandle: true,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(sizing.radiusLg),
-        ),
-      ),
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            sizing.screenPaddingH,
-            0,
-            sizing.screenPaddingH,
-            sizing.spacingMd,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(tr('Share receipt'), style: sizing.text.cardTitle),
-              SizedBox(height: sizing.spacingSm),
-              _ShareOption(
-                icon: Icons.receipt_long_rounded,
-                title: 'Share bill only',
-                subtitle: 'Just the bill — for insurance or reimbursement',
-                onTap: () => Navigator.of(context).pop(_ShareChoice.bill),
-              ),
-              _ShareOption(
-                icon: Icons.screenshot_rounded,
-                title: 'Share full screen',
-                subtitle: 'Payment status and the bill together',
-                onTap: () => Navigator.of(context).pop(_ShareChoice.screen),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (!mounted || choice == null) return;
-
-    switch (choice) {
-      case _ShareChoice.bill:
-        await _shareImage(_billKey, '$_fileStem-bill');
-      case _ShareChoice.screen:
-        await _shareImage(_screenKey, _fileStem);
-    }
-  }
+  Future<void> _share() => _shareImage(_screenKey, _fileStem);
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +107,7 @@ class _ConsultationReceiptScreenState extends State<ConsultationReceiptScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppColors.overlayOnCanvas.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: AppColors.surface,
+        systemNavigationBarColor: AppColors.canvas,
         systemNavigationBarIconBrightness: AppColors.navIconBrightness,
       ),
       child: ResponsivePage(
@@ -173,12 +121,20 @@ class _ConsultationReceiptScreenState extends State<ConsultationReceiptScreen> {
               variant: AppTopBarVariant.outlined,
               trailing: IconButton(
                 tooltip: tr('Share'),
-                onPressed: _isSharing ? null : _showShareOptions,
-                icon: Icon(
-                  Icons.share_rounded,
-                  size: sizing.iconMd,
-                  color: AppColors.primary,
-                ),
+                onPressed: _isSharing ? null : _share,
+                icon: _isSharing
+                    ? SizedBox.square(
+                        dimension: sizing.iconSm,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation(AppColors.primary),
+                        ),
+                      )
+                    : Icon(
+                        Icons.share_rounded,
+                        size: sizing.iconMd,
+                        color: AppColors.primary,
+                      ),
               ),
             ),
             Expanded(
@@ -202,10 +158,7 @@ class _ConsultationReceiptScreenState extends State<ConsultationReceiptScreen> {
                         children: [
                           _StatusHero(appointment: _appointment),
                           SizedBox(height: sizing.spacingLg),
-                          RepaintBoundary(
-                            key: _billKey,
-                            child: _Bill(appointment: _appointment),
-                          ),
+                          _Bill(appointment: _appointment),
                         ],
                       ),
                     ),
@@ -213,85 +166,8 @@ class _ConsultationReceiptScreenState extends State<ConsultationReceiptScreen> {
                 ),
               ),
             ),
-            Container(
-              padding: EdgeInsets.fromLTRB(
-                sizing.screenPaddingH,
-                sizing.spacingSm,
-                sizing.screenPaddingH,
-                sizing.spacingSm,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border(top: BorderSide(color: AppColors.border)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AppButton.outline(
-                      label: 'Share bill',
-                      leading: const Icon(Icons.receipt_long_rounded),
-                      isLoading: false,
-                      onPressed: _isSharing
-                          ? null
-                          : () => _shareImage(_billKey, '$_fileStem-bill'),
-                    ),
-                  ),
-                  SizedBox(width: sizing.spacingSm),
-                  Expanded(
-                    child: AppButton.primary(
-                      label: 'Share',
-                      leading: const Icon(Icons.share_rounded),
-                      isLoading: _isSharing,
-                      onPressed: _isSharing ? null : _showShareOptions,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-enum _ShareChoice { bill, screen }
-
-class _ShareOption extends StatelessWidget {
-  const _ShareOption({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      onTap: onTap,
-      leading: Container(
-        width: sizing.avatarSize,
-        height: sizing.avatarSize,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppColors.primarySurface,
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, size: sizing.iconMd, color: AppColors.primary),
-      ),
-      title: Text(tr(title), style: sizing.text.cardTitle),
-      subtitle: Text(tr(subtitle), style: sizing.text.cardSubtitle),
-      trailing: Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textTertiary,
       ),
     );
   }

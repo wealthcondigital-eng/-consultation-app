@@ -170,9 +170,14 @@ class ProfileActionRow extends StatelessWidget {
     this.subtitle,
     this.value,
     this.showDivider = true,
+    this.destructive = false,
   });
 
   final IconData icon;
+
+  /// Red icon and label, for a row that leads somewhere final — closing the
+  /// account.
+  final bool destructive;
   final String label;
   final VoidCallback onTap;
 
@@ -209,13 +214,17 @@ class ProfileActionRow extends StatelessWidget {
                   height: sizing.iconChipSize * 0.75,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: AppColors.primarySurface,
+                    color: destructive
+                        ? AppColors.dangerSurface
+                        : AppColors.primarySurface,
                     borderRadius: BorderRadius.circular(sizing.radiusSm),
                   ),
                   child: Icon(
                     icon,
                     size: sizing.iconSm,
-                    color: AppColors.primaryVivid,
+                    color: destructive
+                        ? AppColors.danger
+                        : AppColors.primaryVivid,
                   ),
                 ),
                 SizedBox(width: sizing.spacingSm),
@@ -228,6 +237,7 @@ class ProfileActionRow extends StatelessWidget {
                         tr(label),
                         style: sizing.text.fieldValue.copyWith(
                           fontWeight: FontWeight.w600,
+                          color: destructive ? AppColors.danger : null,
                         ),
                       ),
                       if (subtitle != null) ...[

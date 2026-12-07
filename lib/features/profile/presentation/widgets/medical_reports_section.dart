@@ -143,9 +143,22 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
+        final items = _controller.items;
+        final busy = _controller.isUploading;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _RecordsSummary(
+              prescriptions: items
+                  .where((r) => r.kind == MedicalRecordKind.prescription)
+                  .length,
+              reports: items
+                  .where((r) => r.kind == MedicalRecordKind.report)
+                  .length,
+              isLoading: _controller.isInitialLoad,
+            ),
+            SizedBox(height: sizing.spacingLg),
             Row(
               children: [
                 Expanded(
@@ -154,59 +167,334 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
                     style: sizing.text.sectionTitle,
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: _controller.isUploading ? null : _add,
-                  icon: _controller.isUploading
-                      ? SizedBox.square(
-                          dimension: sizing.iconXs,
-                          child: const CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Icon(Icons.add_rounded, size: sizing.iconSm),
-                  label: Text(
-                    _controller.isUploading ? tr('Adding…') : tr('Add'),
-                    style: sizing.text.sectionAction,
-                  ),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ),
+                _AddButton(isBusy: busy, onTap: busy ? null : _add),
               ],
             ),
-            SizedBox(height: sizing.spacingXs),
+            SizedBox(height: sizing.spacingSm),
             if (_controller.isInitialLoad)
               Padding(
                 padding: EdgeInsets.symmetric(vertical: sizing.spacingMd),
                 child: const Center(child: CircularProgressIndicator()),
               )
-            else if (_controller.items.isEmpty)
-              _Empty(onAdd: _controller.isUploading ? null : _add)
+            else if (items.isEmpty)
+              _Empty(onAdd: busy ? null : _add)
             else
               // Prescriptions first, under their own heading. A doctor opening
               // this in the first minute of a call is looking for what the
               // patient is taking, and a scan from two years ago sitting above
               // it is a scan they have to scroll past.
               for (final kind in MedicalRecordKind.values)
-                if (_controller.items.where((r) => r.kind == kind)
-                    case final group when group.isNotEmpty) ...[
-                  SizedBox(height: sizing.spacingXs),
-                  Text(tr(kind.sectionTitle), style: sizing.text.metaLabel),
+                if (items.where((r) => r.kind == kind) case final group
+                    when group.isNotEmpty) ...[
+                  _GroupLabel(kind: kind, count: group.length),
                   SizedBox(height: sizing.spacingXs),
                   for (final report in group) ...[
                     if (report != group.first)
-                      SizedBox(height: sizing.spacingXs),
+                      SizedBox(height: sizing.spacingSm),
                     _ReportRow(
                       report: report,
                       onOpen: () => _open(report),
                       onRemove: () => _remove(report),
                     ),
                   ],
+                  SizedBox(height: sizing.spacingSm),
                 ],
           ],
         );
       },
+    );
+  }
+}
+
+/// The two kinds' colours: green for what the patient takes, blue for the
+/// evidence. Tinted rather than solid so they sit on either theme.
+(Color, Color, IconData) _kindStyle(MedicalRecordKind kind) {
+  final color = switch (kind) {
+    MedicalRecordKind.prescription => AppColors.successStrong,
+    MedicalRecordKind.report => const Color(0xFF3B82F6),
+  };
+  return (
+    color,
+    color.withValues(alpha: AppColors.isDark ? 0.20 : 0.11),
+    switch (kind) {
+      MedicalRecordKind.prescription => Icons.medication_rounded,
+      MedicalRecordKind.report => Icons.biotech_rounded,
+    },
+  );
+}
+
+/// The top of the screen: what this is, who sees it, and how much is on it.
+///
+/// On the brand gradient, so it reads as the page's headline rather than as
+/// one more card, with the two counts a patient checks before a call — "is my
+/// prescription on there?" — answered without scrolling.
+class _RecordsSummary extends StatelessWidget {
+  const _RecordsSummary({
+    required this.prescriptions,
+    required this.reports,
+    required this.isLoading,
+  });
+
+  final int prescriptions;
+  final int reports;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final radius = BorderRadius.circular(sizing.radiusXl);
+
+    return Container(
+      padding: EdgeInsets.all(sizing.cardPadding),
+      decoration: BoxDecoration(
+        gradient: AppColors.brandSweep,
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(
+              alpha: AppColors.isDark ? 0.0 : 0.22,
+            ),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: sizing.r(44),
+                height: sizing.r(44),
+                decoration: BoxDecoration(
+                  color: AppColors.onBrandSurface,
+                  borderRadius: BorderRadius.circular(sizing.radiusMd),
+                  border: Border.all(color: AppColors.onBrandBorder),
+                ),
+                child: Icon(
+                  Icons.folder_shared_rounded,
+                  size: sizing.iconMd,
+                  color: AppColors.onBrand,
+                ),
+              ),
+              SizedBox(width: sizing.spacingSm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('Your health records'),
+                      style: sizing.text.cardTitleLarge.copyWith(
+                        color: AppColors.onBrand,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: sizing.spacingXxs),
+                    Text(
+                      tr(
+                        'Upload your prescriptions, lab reports and scans. '
+                        'Only a doctor in a consultation with you can see '
+                        'them.',
+                      ),
+                      style: sizing.text.bodySmall.copyWith(
+                        color: AppColors.onBrandMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: sizing.spacingMd),
+          Row(
+            children: [
+              Expanded(
+                child: _Stat(
+                  icon: Icons.medication_rounded,
+                  value: isLoading ? '–' : '$prescriptions',
+                  label: tr('Prescriptions'),
+                ),
+              ),
+              SizedBox(width: sizing.spacingSm),
+              Expanded(
+                child: _Stat(
+                  icon: Icons.biotech_rounded,
+                  value: isLoading ? '–' : '$reports',
+                  label: tr('Reports'),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: sizing.spacingSm),
+          Row(
+            children: [
+              Icon(
+                Icons.lock_rounded,
+                size: sizing.iconXs * 0.8,
+                color: AppColors.onBrandMuted,
+              ),
+              SizedBox(width: sizing.spacingXxs + 2),
+              Expanded(
+                child: Text(
+                  tr('Private to you and your doctor'),
+                  style: sizing.text.metaLabel.copyWith(
+                    color: AppColors.onBrandMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.icon, required this.value, required this.label});
+
+  final IconData icon;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: sizing.spacingSm,
+        vertical: sizing.spacingSm,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.onBrandSurface,
+        borderRadius: BorderRadius.circular(sizing.radiusMd),
+        border: Border.all(color: AppColors.onBrandBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                value,
+                style: sizing.text.cardTitleLarge.copyWith(
+                  color: AppColors.onBrand,
+                  fontWeight: FontWeight.w800,
+                  fontSize: sizing.sp(22),
+                  height: 1.1,
+                ),
+              ),
+              const Spacer(),
+              Icon(icon, size: sizing.iconSm, color: AppColors.onBrandMuted),
+            ],
+          ),
+          SizedBox(height: sizing.r(2)),
+          Text(
+            label,
+            style: sizing.text.metaLabel.copyWith(
+              color: AppColors.onBrandMuted,
+              fontWeight: FontWeight.w600,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "+ Add", as a filled pill so the one action on the list is unmistakable.
+class _AddButton extends StatelessWidget {
+  const _AddButton({required this.isBusy, required this.onTap});
+
+  final bool isBusy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final radius = BorderRadius.circular(sizing.radiusPill);
+
+    return Material(
+      color: onTap == null && !isBusy
+          ? AppColors.primary.withValues(alpha: 0.4)
+          : AppColors.primary,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            sizing.spacingSm,
+            sizing.r(7),
+            sizing.spacingMd,
+            sizing.r(7),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isBusy)
+                SizedBox.square(
+                  dimension: sizing.iconXs,
+                  child: const CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation(Colors.white),
+                  ),
+                )
+              else
+                Icon(
+                  Icons.add_rounded,
+                  size: sizing.iconSm,
+                  color: Colors.white,
+                ),
+              SizedBox(width: sizing.spacingXxs + 2),
+              Text(
+                isBusy ? tr('Adding…') : tr('Add'),
+                style: sizing.text.sectionAction.copyWith(color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// `PRESCRIPTIONS · 2` over its group.
+class _GroupLabel extends StatelessWidget {
+  const _GroupLabel({required this.kind, required this.count});
+
+  final MedicalRecordKind kind;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final (color, _, _) = _kindStyle(kind);
+
+    return Row(
+      children: [
+        Container(
+          width: sizing.r(8),
+          height: sizing.r(8),
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        SizedBox(width: sizing.spacingXs),
+        Text(
+          '${tr(kind.sectionTitle).toUpperCase()} · $count',
+          style: sizing.text.metaLabel.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -459,37 +747,37 @@ class _ReportRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
+    final radius = BorderRadius.circular(sizing.radiusLg);
+    final (color, surface, icon) = _kindStyle(report.kind);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(sizing.radiusLg),
-        border: Border.all(width: sizing.hairline, color: AppColors.border),
-      ),
+    return Material(
+      color: AppColors.surface,
+      borderRadius: radius,
       child: InkWell(
         onTap: onOpen,
-        borderRadius: BorderRadius.circular(sizing.radiusLg),
-        child: Padding(
-          padding: EdgeInsets.all(sizing.cardPadding),
+        borderRadius: radius,
+        child: Container(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            sizing.spacingSm + sizing.r(2),
+            sizing.spacingSm + sizing.r(2),
+            sizing.r(4),
+            sizing.spacingSm + sizing.r(2),
+          ),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(width: sizing.hairline, color: AppColors.border),
+          ),
           child: Row(
             children: [
               Container(
-                width: sizing.iconChipSize * 0.75,
-                height: sizing.iconChipSize * 0.75,
+                width: sizing.r(46),
+                height: sizing.r(46),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(sizing.radiusSm),
+                  color: surface,
+                  borderRadius: BorderRadius.circular(sizing.radiusMd),
                 ),
-                child: Icon(
-                  // The glyph says which viewer opens, which is the one thing
-                  // a row of similarly-named scans does not otherwise tell you.
-                  report.isPdf
-                      ? Icons.picture_as_pdf_rounded
-                      : Icons.image_rounded,
-                  size: sizing.iconSm,
-                  color: AppColors.textSecondary,
-                ),
+                child: Icon(icon, size: sizing.iconMd, color: color),
               ),
               SizedBox(width: sizing.spacingSm),
               Expanded(
@@ -498,18 +786,40 @@ class _ReportRow extends StatelessWidget {
                   children: [
                     Text(
                       report.title,
-                      style: sizing.text.cardTitle,
+                      style: sizing.text.cardTitle.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    SizedBox(height: sizing.spacingXxs * 0.5),
+                    SizedBox(height: sizing.r(3)),
                     // This section lives on the patient's own profile, so the
                     // authorship reads from their end.
                     Text(
                       report.detailLabelFor(asDoctor: false),
-                      style: sizing.text.metaLabel,
+                      style: sizing.text.metaLabel.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                    ),
+                    SizedBox(height: sizing.spacingXs),
+                    Wrap(
+                      spacing: sizing.spacingXxs + 2,
+                      runSpacing: sizing.spacingXxs,
+                      children: [
+                        // The glyph says which viewer opens, which is the one
+                        // thing a row of similarly-named scans does not
+                        // otherwise tell you.
+                        _Tag(
+                          icon: report.isPdf
+                              ? Icons.picture_as_pdf_rounded
+                              : Icons.image_rounded,
+                          label: report.isPdf ? 'PDF' : tr('Image'),
+                          color: AppColors.textSecondary,
+                          surface: AppColors.surfaceMuted,
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -518,7 +828,6 @@ class _ReportRow extends StatelessWidget {
                 onPressed: onRemove,
                 icon: Icon(Icons.delete_outline_rounded, size: sizing.iconSm),
                 color: AppColors.textTertiary,
-                visualDensity: VisualDensity.compact,
                 tooltip: tr('Remove'),
               ),
             ],
@@ -529,11 +838,59 @@ class _ReportRow extends StatelessWidget {
   }
 }
 
+class _Tag extends StatelessWidget {
+  const _Tag({
+    required this.label,
+    required this.color,
+    required this.surface,
+    this.icon,
+  });
+
+  final String label;
+  final Color color;
+  final Color surface;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final icon = this.icon;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: sizing.spacingXs,
+        vertical: sizing.r(2),
+      ),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(sizing.radiusPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: sizing.r(12), color: color),
+            SizedBox(width: sizing.r(3)),
+          ],
+          Text(
+            label,
+            style: sizing.text.badgeLabel.copyWith(
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Nothing uploaded yet.
 ///
 /// Says what a report is *for* rather than that the list is empty. A patient
 /// who has never uploaded one does not know whether this is a filing cabinet
-/// for their own benefit or something the doctor will actually read.
+/// for their own benefit or something the doctor will actually read — and
+/// shows the three ways in, so they know a photo is enough.
 class _Empty extends StatelessWidget {
   const _Empty({required this.onAdd});
 
@@ -547,15 +904,23 @@ class _Empty extends StatelessWidget {
       onTap: onAdd,
       child: Column(
         children: [
-          Icon(
-            Icons.upload_file_rounded,
-            size: sizing.r(28),
-            color: AppColors.primary,
+          Container(
+            width: sizing.r(60),
+            height: sizing.r(60),
+            decoration: BoxDecoration(
+              color: AppColors.primarySurface,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.upload_file_rounded,
+              size: sizing.r(28),
+              color: AppColors.primary,
+            ),
           ),
-          SizedBox(height: sizing.spacingXs),
+          SizedBox(height: sizing.spacingSm),
           Text(
             tr('Add a lab result or scan'),
-            style: sizing.text.cardTitle,
+            style: sizing.text.cardTitle.copyWith(fontWeight: FontWeight.w800),
             textAlign: TextAlign.center,
           ),
           SizedBox(height: sizing.spacingXxs),
@@ -564,8 +929,59 @@ class _Empty extends StatelessWidget {
               'The doctor can open it during your consultation, so you do not '
               'have to read numbers out.',
             ),
-            style: sizing.text.bodySmall,
+            style: sizing.text.bodySmall.copyWith(
+              color: AppColors.textSecondary,
+            ),
             textAlign: TextAlign.center,
+          ),
+          SizedBox(height: sizing.spacingMd),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: sizing.spacingXs,
+            runSpacing: sizing.spacingXs,
+            children: [
+              _SourceHint(icon: Icons.photo_camera_rounded, label: 'Camera'),
+              _SourceHint(icon: Icons.photo_library_rounded, label: 'Gallery'),
+              _SourceHint(icon: Icons.picture_as_pdf_rounded, label: 'PDF'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SourceHint extends StatelessWidget {
+  const _SourceHint({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: sizing.spacingSm,
+        vertical: sizing.r(5),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(sizing.radiusPill),
+        border: Border.all(width: sizing.hairline, color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: sizing.iconXs, color: AppColors.primary),
+          SizedBox(width: sizing.spacingXxs + 1),
+          Text(
+            tr(label),
+            style: sizing.text.metaLabel.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

@@ -50,9 +50,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a required update has no Later on the sheet', (tester) async {
+  testWidgets('a flexible update can be put off with Not now', (tester) async {
     final controller = sl<AppUpdateController>()
-      ..debugSet(AppUpdatePhase.available, required: true);
+      ..debugSet(
+        AppUpdatePhase.available,
+        versionName: '1.0.21',
+        currentVersionName: '1.0.20',
+      );
 
     await tester.pumpWidget(
       MaterialApp(
@@ -71,9 +75,84 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Important update'), findsOneWidget);
-    expect(find.text('Later'), findsNothing);
+    expect(find.text('A new version is ready'), findsOneWidget);
+    expect(find.text('1.0.20'), findsOneWidget);
+    expect(find.text('1.0.21'), findsOneWidget);
+
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(find.text('A new version is ready'), findsNothing);
+    expect(controller.isDismissed, isTrue);
+  });
+
+  testWidgets('an immediate update covers the whole app until it is taken', (
+    tester,
+  ) async {
+    final controller = sl<AppUpdateController>();
+    var tapped = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) =>
+            AppSizingScope(child: AppUpdateGate(child: child!)),
+        home: Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => tapped++,
+              child: const Text('underneath'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Flexible: nothing in the way.
+    controller.debugSet(AppUpdatePhase.available);
+    await tester.pumpAndSettle();
+    expect(find.text('Update to continue'), findsNothing);
+    await tester.tap(find.text('underneath'));
+    expect(tapped, 1);
+
+    // Immediate: the gate, with no way past it but the update.
+    controller.debugSet(AppUpdatePhase.available, required: true);
+    await tester.pumpAndSettle();
+    expect(find.text('Update to continue'), findsOneWidget);
     expect(find.text('Update now'), findsOneWidget);
-    expect(controller.isRequired, isTrue);
+    expect(find.text('Not now'), findsNothing);
+    expect(find.text('Later'), findsNothing);
+    await tester.tap(find.text('underneath'), warnIfMissed: false);
+    expect(tapped, 1);
+
+    // Gone once there is no update left to take.
+    controller.debugSet(AppUpdatePhase.none);
+    await tester.pumpAndSettle();
+    expect(find.text('Update to continue'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the gate waits while a call is in progress', (tester) async {
+    final controller = sl<AppUpdateController>();
+    final inCall = ValueNotifier(true);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => AppSizingScope(
+          child: AppUpdateGate(
+            deferWhile: () => inCall.value,
+            deferChanges: inCall,
+            child: child!,
+          ),
+        ),
+        home: const Scaffold(body: Text('call')),
+      ),
+    );
+
+    controller.debugSet(AppUpdatePhase.available, required: true);
+    await tester.pumpAndSettle();
+    expect(find.text('Update to continue'), findsNothing);
+
+    inCall.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('Update to continue'), findsOneWidget);
   });
 }

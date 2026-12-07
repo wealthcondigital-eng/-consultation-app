@@ -9,13 +9,16 @@ import '../../../../core/widgets/app_status_view.dart';
 import '../../../../core/widgets/app_switch_row.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/app_version_label.dart';
+import '../../../../core/widgets/appearance_row.dart';
+import '../../../../core/widgets/language_row.dart';
 import '../../../../core/widgets/responsive_page.dart';
 import '../../domain/entities/notification_settings.dart';
 import '../controllers/patient_settings_controller.dart';
 import '../widgets/profile_section.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 
-/// Settings: what the patient agrees to be contacted about.
+/// Settings: what the patient agrees to be contacted about, and how the app
+/// looks and speaks.
 ///
 /// Every switch here is a real preference the backend acts on. A settings
 /// screen full of rows that only remember themselves is worse than no settings
@@ -93,6 +96,13 @@ class _Body extends StatelessWidget {
 
   final PatientSettingsController controller;
 
+  static IconData _iconOf(PatientNotificationToggle toggle) => switch (toggle) {
+    PatientNotificationToggle.consultationReminders => Icons.videocam_rounded,
+    PatientNotificationToggle.chatMessages => Icons.chat_bubble_rounded,
+    PatientNotificationToggle.promotions => Icons.local_offer_rounded,
+    PatientNotificationToggle.emailUpdates => Icons.mail_rounded,
+  };
+
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
@@ -110,15 +120,18 @@ class _Body extends StatelessWidget {
     }
 
     final toggles = PatientNotificationToggle.values;
+    final onCount = toggles.where((t) => t.from(controller.settings)).length;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
         sizing.screenPaddingH,
-        sizing.spacingMd,
+        sizing.spacingSm,
         sizing.screenPaddingH,
         sizing.spacingXxl,
       ),
       children: [
+        _Summary(onCount: onCount, total: toggles.length),
+        SizedBox(height: sizing.spacingLg),
         ProfileSection(
           title: 'Notifications',
           child: ProfileCard(
@@ -126,6 +139,7 @@ class _Body extends StatelessWidget {
             children: [
               for (final (index, toggle) in toggles.indexed)
                 AppSwitchRow(
+                  icon: _iconOf(toggle),
                   label: toggle.label,
                   description: toggle.description,
                   value: toggle.from(controller.settings),
@@ -141,7 +155,18 @@ class _Body extends StatelessWidget {
           ),
         ),
         SizedBox(height: sizing.spacingXl),
-        _PrivacyNote(),
+        // The app's own look and language. They used to sit on the profile,
+        // between the medical record and the legal pages; they are settings,
+        // so they are here.
+        const ProfileSection(
+          title: 'Preferences',
+          child: ProfileCard(
+            padded: false,
+            children: [LanguageRow(), AppearanceRow(showDivider: false)],
+          ),
+        ),
+        SizedBox(height: sizing.spacingXl),
+        const _PrivacyNote(),
         SizedBox(height: sizing.spacingXl),
         const AppVersionLabel(),
       ],
@@ -149,12 +174,82 @@ class _Body extends StatelessWidget {
   }
 }
 
+/// The screen's headline: what it controls, and how much of it is on.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.onCount, required this.total});
+
+  final int onCount;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+
+    return Container(
+      padding: EdgeInsets.all(sizing.spacingMd),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(sizing.radiusLg),
+        gradient: LinearGradient(
+          colors: [AppPalette.dark.gradientStart, AppPalette.dark.gradientEnd],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: sizing.r(48),
+            height: sizing.r(48),
+            decoration: BoxDecoration(
+              color: AppColors.onBrandSurface,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.onBrandBorder),
+            ),
+            child: Icon(
+              Icons.tune_rounded,
+              size: sizing.iconMd,
+              color: AppColors.onBrand,
+            ),
+          ),
+          SizedBox(width: sizing.spacingSm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Make the app work your way'),
+                  style: sizing.text.cardTitle.copyWith(
+                    color: AppColors.onBrand,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: sizing.r(2)),
+                Text(
+                  tr('{on} of {total} notifications on', {
+                    'on': '$onCount',
+                    'total': '$total',
+                  }),
+                  style: sizing.text.metaLabel.copyWith(
+                    color: AppColors.onBrandMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Where the rest of the settings are, and why they are not here.
 ///
-/// A screen with four switches invites the question "is that all?". Saying what
-/// lives elsewhere — the phone number that is the account's identity, the
+/// A screen with a few switches invites the question "is that all?". Saying
+/// what lives elsewhere — the phone number that is the account's identity, the
 /// medical record — is cheaper than a support conversation.
 class _PrivacyNote extends StatelessWidget {
+  const _PrivacyNote();
+
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
@@ -163,39 +258,49 @@ class _PrivacyNote extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(sizing.cardPadding),
       decoration: BoxDecoration(
-        color: AppColors.surfaceMuted,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(sizing.radiusLg),
+        border: Border.all(color: AppColors.border, width: sizing.hairline),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.lock_outline_rounded,
-                size: sizing.iconSm,
-                color: AppColors.textSecondary,
-              ),
-              SizedBox(width: sizing.spacingXs),
-              Expanded(
-                child: Text(
-                  tr('Your data'),
-                  style: sizing.text.cardTitle.copyWith(
+          Container(
+            width: sizing.r(36),
+            height: sizing.r(36),
+            decoration: BoxDecoration(
+              color: AppColors.successStrong.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(sizing.radiusSm),
+            ),
+            child: Icon(
+              Icons.verified_user_rounded,
+              size: sizing.iconSm,
+              color: AppColors.successStrong,
+            ),
+          ),
+          SizedBox(width: sizing.spacingSm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Your data stays private'),
+                  style: sizing.text.cardTitle,
+                ),
+                SizedBox(height: sizing.spacingXxs),
+                Text(
+                  tr(
+                    'Edit your name and details from your profile, and your '
+                    'reports from Medical Records. Your phone number is your '
+                    'sign-in and cannot be changed here.',
+                  ),
+                  style: sizing.text.metaLabel.copyWith(
                     color: AppColors.textSecondary,
+                    height: 1.4,
                   ),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: sizing.spacingXs),
-          Text(
-            tr(
-              'Your name, date of birth and blood group are edited from '
-              'Personal Details, and your conditions and medication from '
-              'Medical History. Your phone number is your sign-in and cannot '
-              'be changed here — verifying a new one needs a fresh code.',
+              ],
             ),
-            style: sizing.text.legalBody,
           ),
         ],
       ),

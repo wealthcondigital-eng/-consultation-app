@@ -13,16 +13,39 @@ import '../controllers/recordings_controller.dart';
 ///
 /// On both profiles: the patient recorded the call, and the doctor in it may
 /// play it back too.
-class RecordingsEntryRow extends StatefulWidget {
+class RecordingsEntryRow extends StatelessWidget {
   const RecordingsEntryRow({super.key, this.showDivider = false});
 
   final bool showDivider;
 
   @override
-  State<RecordingsEntryRow> createState() => _RecordingsEntryRowState();
+  Widget build(BuildContext context) {
+    return RecordingsEntry(
+      builder: (context, summary, open) => ProfileActionRow(
+        icon: Icons.video_library_rounded,
+        label: 'Call recordings',
+        subtitle: summary,
+        showDivider: showDivider,
+        onTap: open,
+      ),
+    );
+  }
 }
 
-class _RecordingsEntryRowState extends State<RecordingsEntryRow> {
+/// Loads how many recordings there are and hands the line describing them —
+/// "2 recordings", "No recordings yet" — and an opener to [builder], so a row
+/// or a tile can show it.
+class RecordingsEntry extends StatefulWidget {
+  const RecordingsEntry({super.key, required this.builder});
+
+  final Widget Function(BuildContext context, String summary, VoidCallback open)
+  builder;
+
+  @override
+  State<RecordingsEntry> createState() => _RecordingsEntryState();
+}
+
+class _RecordingsEntryState extends State<RecordingsEntry> {
   late final RecordingsController _controller = RecordingsController(
     sl<RecordingsRemoteDataSource>(),
     viewerUserId: sl<AuthSession>().userId,
@@ -40,17 +63,16 @@ class _RecordingsEntryRowState extends State<RecordingsEntryRow> {
       listenable: _controller,
       builder: (context, _) {
         final count = _controller.recordings.length;
+        final summary = _controller.isLoading && count == 0
+            ? tr('Loading…')
+            : count == 0
+            ? tr('No recordings yet')
+            : tr(count == 1 ? '1 recording' : '{n} recordings', {'n': count});
 
-        return ProfileActionRow(
-          icon: Icons.video_library_rounded,
-          label: 'Call recordings',
-          subtitle: _controller.isLoading && count == 0
-              ? tr('Loading…')
-              : count == 0
-              ? tr('No recordings yet')
-              : tr(count == 1 ? '1 recording' : '{n} recordings', {'n': count}),
-          showDivider: widget.showDivider,
-          onTap: () => Navigator.of(context)
+        return widget.builder(
+          context,
+          summary,
+          () => Navigator.of(context)
               .pushNamed(AppRoutes.recordings)
               // Back from the list with anything new uploaded meanwhile.
               .then((_) => _controller.load()),
