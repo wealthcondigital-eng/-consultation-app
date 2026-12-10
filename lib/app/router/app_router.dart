@@ -142,8 +142,14 @@ class AppRouter {
       case AppRoutes.editProfile:
         // Pops the stored `PatientAccount` once the edits were saved — or true
         // when the backend sent no record back — so My Profile can update.
+        final args = settings.arguments;
         return _route<Object>(
-          EditProfileScreen(account: settings.arguments! as PatientAccount),
+          args is EditProfileArgs
+              ? EditProfileScreen(
+                  account: args.account,
+                  onPhotoChanged: args.onPhotoChanged,
+                )
+              : EditProfileScreen(account: args! as PatientAccount),
           settings,
         );
 

@@ -15,17 +15,37 @@ import '../../domain/entities/blood_group.dart';
 import '../../domain/entities/gender.dart';
 import '../../domain/entities/patient_account.dart';
 import '../../domain/entities/patient_details.dart';
+import '../../../../core/media/profile_photo_picker.dart';
+import '../../../../core/widgets/remote_avatar.dart';
 import '../controllers/edit_profile_controller.dart';
+import '../widgets/profile_photo_sheet.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 
-/// Edits the personal details on My Profile.
+/// What My Profile opens Edit Profile with.
+class EditProfileArgs {
+  const EditProfileArgs(this.account, {this.onPhotoChanged});
+
+  final PatientAccount account;
+
+  /// Told the photo's new path — or null, removed — the moment it is saved,
+  /// so My Profile shows it without waiting for Save Changes.
+  final ValueChanged<String?>? onPhotoChanged;
+}
+
+/// Edits the personal details on My Profile, and is the one place the
+/// profile photo is added, changed or removed.
 ///
 /// Pops `true` once something was saved, so the profile screen reloads instead
 /// of continuing to show the values the patient just changed.
 class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key, required this.account});
+  const EditProfileScreen({
+    super.key,
+    required this.account,
+    this.onPhotoChanged,
+  });
 
   final PatientAccount account;
+  final ValueChanged<String?>? onPhotoChanged;
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -64,6 +84,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
 
     if (selected != null) _controller.changeDateOfBirth(selected);
+  }
+
+  Future<void> _changePhoto() async {
+    final choice = await showProfilePhotoSheet(
+      context,
+      canRemove: _controller.avatarUrl != null,
+    );
+    if (choice == null || !mounted) return;
+
+    final error = switch (choice) {
+      ProfilePhotoChoice.camera => await _controller.changePhoto(
+        PhotoSource.camera,
+      ),
+      ProfilePhotoChoice.gallery => await _controller.changePhoto(
+        PhotoSource.gallery,
+      ),
+      ProfilePhotoChoice.remove => await _controller.removePhoto(),
+    };
+    if (!mounted) return;
+
+    if (error != null) {
+      AppSnackBar.error(context, error);
+    } else if (_controller.photoChanged) {
+      widget.onPhotoChanged?.call(_controller.avatarUrl);
+    }
   }
 
   Future<void> _save() async {
@@ -113,6 +158,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     sizing.spacingXxl,
                   ),
                   children: [
+                    if (_controller.canChangePhoto) ...[
+                      _PhotoEditor(
+                        avatarUrl: _controller.avatarUrl,
+                        initials: _controller.initials,
+                        isSaving: _controller.isSavingPhoto,
+                        onTap: _changePhoto,
+                      ),
+                      SizedBox(height: sizing.spacingXl),
+                    ],
                     AppTextField(
                       label: 'Full Name',
                       hint: 'e.g. Rahul Sharma',
@@ -184,6 +238,106 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+/// The photo, large, with a camera badge, and the words to say what tapping
+/// it does. Saves on its own, apart from the form.
+class _PhotoEditor extends StatelessWidget {
+  const _PhotoEditor({
+    required this.avatarUrl,
+    required this.initials,
+    required this.isSaving,
+    required this.onTap,
+  });
+
+  final String? avatarUrl;
+  final String initials;
+  final bool isSaving;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+    final size = sizing.r(104);
+    final hasPhoto = avatarUrl != null;
+
+    return Column(
+      children: [
+        Semantics(
+          button: true,
+          label: tr(hasPhoto ? 'Change profile photo' : 'Add profile photo'),
+          child: GestureDetector(
+            onTap: isSaving ? null : onTap,
+            child: SizedBox.square(
+              dimension: size,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.primarySurface,
+                        width: sizing.r(4),
+                      ),
+                    ),
+                    child: RemoteAvatar(
+                      path: avatarUrl,
+                      initials: initials,
+                      size: size,
+                    ),
+                  ),
+                  if (isSaving)
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            valueColor: AlwaysStoppedAnimation(Colors.white),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: sizing.r(34),
+                      height: sizing.r(34),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.canvas,
+                          width: sizing.r(3),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.photo_camera_rounded,
+                        size: sizing.iconXs,
+                        color: AppColors.onBrand,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        SizedBox(height: sizing.spacingXs),
+        TextButton(
+          onPressed: isSaving ? null : onTap,
+          child: Text(
+            tr(hasPhoto ? 'Change photo' : 'Add photo'),
+            style: sizing.text.sectionAction,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -81,6 +81,17 @@ class PatientProfileController extends ChangeNotifier {
     }
   }
 
+  /// A photo changed on Edit Profile: [path] is the new one, versioned, or
+  /// null once it was removed.
+  void applyPhoto(String? path) {
+    final account = _account;
+    if (account == null) return;
+    _account = path == null
+        ? account.copyWith(clearAvatar: true)
+        : account.copyWith(avatarUrl: path);
+    notifyListeners();
+  }
+
   /// Puts the record the edit form saved on screen, then refreshes the figures.
   ///
   /// [stored] is what the server answered the save with, so the account itself

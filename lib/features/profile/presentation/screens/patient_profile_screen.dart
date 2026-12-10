@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/l10n/tr.dart';
-import '../../../../core/media/profile_photo_picker.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
@@ -24,6 +23,7 @@ import '../controllers/patient_profile_controller.dart';
 import '../widgets/medical_history_card.dart';
 import '../widgets/patient_stats_card.dart';
 import '../widgets/profile_section.dart';
+import 'edit_profile_screen.dart';
 import '../../../recordings/presentation/widgets/recordings_section.dart';
 
 /// My Profile as a standalone route: the view inside the shared page shell.
@@ -98,9 +98,14 @@ class _PatientProfileViewState extends State<PatientProfileView> {
   }
 
   Future<void> _editDetails(PatientAccount account) async {
-    final saved = await Navigator.of(
-      context,
-    ).pushNamed<Object>(AppRoutes.editProfile, arguments: account);
+    final saved = await Navigator.of(context).pushNamed<Object>(
+      AppRoutes.editProfile,
+      // The photo is changed there now; shown here the moment it saves.
+      arguments: EditProfileArgs(
+        account,
+        onPhotoChanged: _controller.applyPhoto,
+      ),
+    );
 
     if (!mounted) return;
 
@@ -126,37 +131,6 @@ class _PatientProfileViewState extends State<PatientProfileView> {
     ).pushNamed<MedicalHistory>(AppRoutes.medicalHistory);
 
     if (saved != null && mounted) await _controller.load();
-  }
-
-  /// Camera or gallery, then upload. A third option removes the photo, and only
-  /// when there is one to remove.
-  Future<void> _changePhoto() async {
-    final account = _controller.account;
-    if (account == null) return;
-
-    final sizing = context.sizing;
-
-    final choice = await showModalBottomSheet<_PhotoChoice>(
-      context: context,
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(sizing.radiusXl),
-        ),
-      ),
-      builder: (context) => _PhotoSheet(canRemove: account.avatarUrl != null),
-    );
-
-    if (choice == null || !mounted) return;
-
-    switch (choice) {
-      case _PhotoChoice.camera:
-        await _controller.changePhoto(PhotoSource.camera);
-      case _PhotoChoice.gallery:
-        await _controller.changePhoto(PhotoSource.gallery);
-      case _PhotoChoice.remove:
-        await _controller.removePhoto();
-    }
   }
 
   Future<void> _confirmLogout() async {
@@ -201,7 +175,6 @@ class _PatientProfileViewState extends State<PatientProfileView> {
           onLogout: _confirmLogout,
           onEditDetails: _editDetails,
           onEditMedicalHistory: _editMedicalHistory,
-          onChangePhoto: _changePhoto,
         );
       },
     );
@@ -214,14 +187,12 @@ class _Body extends StatelessWidget {
     required this.onLogout,
     required this.onEditDetails,
     required this.onEditMedicalHistory,
-    required this.onChangePhoto,
   });
 
   final PatientProfileController controller;
   final VoidCallback onLogout;
   final ValueChanged<PatientAccount> onEditDetails;
   final VoidCallback onEditMedicalHistory;
-  final VoidCallback onChangePhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -252,8 +223,6 @@ class _Body extends StatelessWidget {
           _ProfileHeader(
             account: account,
             dashboard: controller.dashboard,
-            isSavingPhoto: controller.isSavingPhoto,
-            onChangePhoto: onChangePhoto,
             onEdit: () => onEditDetails(account),
             onSettings: () => open(AppRoutes.patientSettings),
           ),
@@ -351,60 +320,6 @@ class _Body extends StatelessWidget {
   }
 }
 
-/// What the photo sheet offers.
-enum _PhotoChoice { camera, gallery, remove }
-
-class _PhotoSheet extends StatelessWidget {
-  const _PhotoSheet({required this.canRemove});
-
-  /// False when there is no photo to take away, so the destructive option is
-  /// absent rather than present and inert.
-  final bool canRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: sizing.spacingSm),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_rounded),
-              title: Text(tr('Take a photo'), style: sizing.text.fieldValue),
-              onTap: () => Navigator.of(context).pop(_PhotoChoice.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_rounded),
-              title: Text(
-                tr('Choose from gallery'),
-                style: sizing.text.fieldValue,
-              ),
-              onTap: () => Navigator.of(context).pop(_PhotoChoice.gallery),
-            ),
-            if (canRemove)
-              ListTile(
-                leading: Icon(
-                  Icons.delete_outline_rounded,
-                  color: AppColors.danger,
-                ),
-                title: Text(
-                  tr('Remove photo'),
-                  style: sizing.text.fieldValue.copyWith(
-                    color: AppColors.danger,
-                  ),
-                ),
-                onTap: () => Navigator.of(context).pop(_PhotoChoice.remove),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// The top of the profile: a short aurora band with the screen's name and the
 /// settings gear, and an identity card lifted half onto it — photo, name,
 /// contact, age and blood group, an edit button, and the three figures.
@@ -412,16 +327,12 @@ class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader({
     required this.account,
     required this.dashboard,
-    required this.isSavingPhoto,
-    required this.onChangePhoto,
     required this.onEdit,
     required this.onSettings,
   });
 
   final PatientAccount account;
   final PatientDashboard? dashboard;
-  final bool isSavingPhoto;
-  final VoidCallback onChangePhoto;
   final VoidCallback onEdit;
   final VoidCallback onSettings;
 
@@ -476,8 +387,6 @@ class _ProfileHeader extends StatelessWidget {
               _IdentityCard(
                 account: account,
                 dashboard: dashboard,
-                isSavingPhoto: isSavingPhoto,
-                onChangePhoto: onChangePhoto,
                 onEdit: onEdit,
               ),
             ],
@@ -492,15 +401,11 @@ class _IdentityCard extends StatelessWidget {
   const _IdentityCard({
     required this.account,
     required this.dashboard,
-    required this.isSavingPhoto,
-    required this.onChangePhoto,
     required this.onEdit,
   });
 
   final PatientAccount account;
   final PatientDashboard? dashboard;
-  final bool isSavingPhoto;
-  final VoidCallback onChangePhoto;
   final VoidCallback onEdit;
 
   @override
@@ -525,11 +430,8 @@ class _IdentityCard extends StatelessWidget {
             padding: EdgeInsets.all(sizing.cardPadding),
             child: Row(
               children: [
-                _Photo(
-                  account: account,
-                  isSaving: isSavingPhoto,
-                  onChange: onChangePhoto,
-                ),
+                // Shown here; added and changed on Edit Profile.
+                _Photo(account: account, onTap: onEdit),
                 SizedBox(width: sizing.spacingMd),
                 Expanded(
                   child: Column(
@@ -624,89 +526,35 @@ class _IdentityCard extends StatelessWidget {
   }
 }
 
-/// The photo, with the camera badge that changes it.
+/// The photo, as set on Edit Profile. Tapping it opens Edit Profile, where
+/// it is changed.
 class _Photo extends StatelessWidget {
-  const _Photo({
-    required this.account,
-    required this.isSaving,
-    required this.onChange,
-  });
+  const _Photo({required this.account, required this.onTap});
 
   final PatientAccount account;
-  final bool isSaving;
-  final VoidCallback onChange;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
     final size = sizing.r(72);
 
-    return SizedBox.square(
-      dimension: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: AppColors.primarySurface,
-                width: sizing.r(3),
-              ),
-            ),
-            child: RemoteAvatar(
-              path: account.avatarUrl,
-              initials: account.initials,
-              size: size,
-              semanticLabel: tr('{name} profile photo', {
-                'name': account.fullName,
-              }),
-            ),
+    return GestureDetector(
+      onTap: onTap,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: AppColors.primarySurface,
+            width: sizing.r(3),
           ),
-          if (isSaving)
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation(Colors.white),
-                  ),
-                ),
-              ),
-            ),
-          Positioned(
-            right: -sizing.r(4),
-            bottom: -sizing.r(2),
-            child: Semantics(
-              button: true,
-              label: tr('Change profile photo'),
-              child: Material(
-                color: AppColors.primary,
-                shape: CircleBorder(
-                  side: BorderSide(
-                    color: AppColors.surface,
-                    width: sizing.r(2),
-                  ),
-                ),
-                child: InkWell(
-                  onTap: isSaving ? null : onChange,
-                  customBorder: const CircleBorder(),
-                  child: SizedBox.square(
-                    dimension: sizing.r(28),
-                    child: Icon(
-                      Icons.photo_camera_rounded,
-                      size: sizing.iconXs,
-                      color: AppColors.onBrand,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
+        child: RemoteAvatar(
+          path: account.avatarUrl,
+          initials: account.initials,
+          size: size,
+          semanticLabel: tr('{name} profile photo', {'name': account.fullName}),
+        ),
       ),
     );
   }

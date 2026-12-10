@@ -1,17 +1,42 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../../core/error/failure.dart';
+import '../../../../core/media/profile_photo_picker.dart';
 import '../../domain/entities/blood_group.dart';
 import '../../domain/entities/gender.dart';
 import '../../domain/entities/patient_account.dart';
 import '../../domain/entities/patient_details.dart';
+import '../../domain/usecases/manage_profile_photo.dart';
 import '../../domain/usecases/update_patient_details.dart';
 
 /// Presentation state for editing My Profile.
 class EditProfileController extends ChangeNotifier {
-  EditProfileController(this._updatePatientDetails);
+  EditProfileController(
+    this._updatePatientDetails, {
+    this.managePhoto,
+    this.picker,
+  });
 
   final UpdatePatientDetails _updatePatientDetails;
+
+  /// The photo is changed here, and only here. It saves the moment it is
+  /// picked, apart from Save Changes: a photo is not a form field to forget.
+  final ManageProfilePhoto? managePhoto;
+  final ProfilePhotoPicker? picker;
+
+  String? _avatarUrl;
+  String? get avatarUrl => _avatarUrl;
+
+  late String initials;
+
+  bool _isSavingPhoto = false;
+  bool get isSavingPhoto => _isSavingPhoto;
+
+  bool get canChangePhoto => managePhoto != null && picker != null;
+
+  /// True once the photo was changed or removed, so the profile re-reads.
+  bool _photoChanged = false;
+  bool get photoChanged => _photoChanged;
 
   late PatientDetails _details;
   PatientDetails get details => _details;
@@ -42,6 +67,62 @@ class EditProfileController extends ChangeNotifier {
     _details = PatientDetails.from(account);
     _original = _details;
     phoneNumber = account.phoneNumber;
+    _avatarUrl = account.avatarUrl;
+    initials = account.initials;
+  }
+
+  /// Picks a photo and uploads it. Answers with what went wrong, or null —
+  /// a cancelled picker included, which is not an error.
+  Future<String?> changePhoto(PhotoSource source) async {
+    final picker = this.picker;
+    final manage = managePhoto;
+    if (_isSavingPhoto || picker == null || manage == null) return null;
+
+    final PickedPhoto? picked;
+    try {
+      picked = await picker.pick(source);
+    } catch (_) {
+      // The plugin refusing — a denied camera permission is the usual cause.
+      return 'Could not open that. Check the app has permission and try again.';
+    }
+    if (picked == null) return null;
+
+    return _savePhoto(() async {
+      final path = await manage.upload(picked!.localPath);
+      // The path is the same for every photo; the version is what tells
+      // `RemoteAvatar` to fetch the new one.
+      _avatarUrl = path == null
+          ? null
+          : '$path?v=${DateTime.now().millisecondsSinceEpoch}';
+    });
+  }
+
+  Future<String?> removePhoto() async {
+    final manage = managePhoto;
+    if (_isSavingPhoto || manage == null || _avatarUrl == null) return null;
+
+    return _savePhoto(() async {
+      await manage.remove();
+      _avatarUrl = null;
+    });
+  }
+
+  Future<String?> _savePhoto(Future<void> Function() save) async {
+    _isSavingPhoto = true;
+    notifyListeners();
+
+    try {
+      await save();
+      _photoChanged = true;
+      return null;
+    } on Failure catch (failure) {
+      return failure.message;
+    } catch (_) {
+      return const Failure.unexpected().message;
+    } finally {
+      _isSavingPhoto = false;
+      notifyListeners();
+    }
   }
 
   String? get nameError =>

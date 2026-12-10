@@ -94,44 +94,7 @@ class ContactSupportScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  SizedBox(height: sizing.spacingLg),
-                  Text(
-                    tr('Registered office'),
-                    style: sizing.text.sectionTitle,
-                  ),
-                  SizedBox(height: sizing.spacingXs),
-                  _Card(
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.all(sizing.cardPadding),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: sizing.iconSm,
-                              color: AppColors.textTertiary,
-                            ),
-                            SizedBox(width: sizing.spacingSm),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  for (final line in SupportDetails.address)
-                                    Text(
-                                      line,
-                                      style: sizing.text.bodySmall.copyWith(
-                                        height: 1.5,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  // No registered office here: email is how people reach us.
                 ],
               ),
             ),

@@ -337,5 +337,30 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('the photo is shown on the profile, changed on Edit Profile', (
+      tester,
+    ) async {
+      await _openProfile(tester, const Size(402, 874));
+
+      // No camera badge on the profile itself any more.
+      expect(find.bySemanticsLabel('Change profile photo'), findsNothing);
+      expect(find.byIcon(Icons.photo_camera_rounded), findsNothing);
+
+      // Tapping the photo opens Edit Profile, where it is changed.
+      await tester.tap(find.text('AW'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditProfileScreen), findsOneWidget);
+      expect(find.text('Add photo'), findsOneWidget);
+
+      await tester.tap(find.text('Add photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from gallery'));
+      await tester.pumpAndSettle();
+
+      // Saved at once, apart from Save Changes.
+      expect(find.text('Change photo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

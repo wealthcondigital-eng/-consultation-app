@@ -340,7 +340,11 @@ void configureDependencies({AppBackend backend = AppBackend.fake}) {
       () => UpdatePatientDetails(sl<ProfileRepository>()),
     )
     ..registerFactory<EditProfileController>(
-      () => EditProfileController(sl<UpdatePatientDetails>()),
+      () => EditProfileController(
+        sl<UpdatePatientDetails>(),
+        managePhoto: sl<ManageProfilePhoto>(),
+        picker: sl<ProfilePhotoPicker>(),
+      ),
     )
     ..registerLazySingleton<HasPatientProfile>(
       () => HasPatientProfile(sl<ProfileRepository>()),

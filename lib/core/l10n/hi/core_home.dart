@@ -491,4 +491,8 @@ const Map<String, String> hiCoreHome = {
   'Downloading': 'डाउनलोड हो रहा है',
   'About a minute · Your account and records stay safe':
       'लगभग एक मिनट · आपका खाता और रिकॉर्ड सुरक्षित रहेंगे',
+  // Profile photo on Edit Profile (2026-12-10)
+  'Add profile photo': 'प्रोफ़ाइल फ़ोटो जोड़ें',
+  'Change photo': 'फ़ोटो बदलें',
+  'Add photo': 'फ़ोटो जोड़ें',
 };
