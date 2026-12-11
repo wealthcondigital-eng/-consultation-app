@@ -14,7 +14,6 @@ import '../../../../core/widgets/app_snackbar.dart';
 import '../../../../core/widgets/app_status_view.dart';
 import '../../../../core/widgets/remote_avatar.dart';
 import '../../../home/domain/entities/patient_dashboard.dart';
-import '../../../home/presentation/widgets/aurora_header.dart';
 import '../../../../core/widgets/app_version_label.dart';
 import '../../../../core/widgets/responsive_page.dart';
 import '../../domain/entities/medical_history.dart';
@@ -22,6 +21,7 @@ import '../../domain/entities/patient_account.dart';
 import '../controllers/patient_profile_controller.dart';
 import '../widgets/medical_history_card.dart';
 import '../widgets/patient_stats_card.dart';
+import '../widgets/profile_kit.dart';
 import '../widgets/profile_section.dart';
 import 'edit_profile_screen.dart';
 import '../../../recordings/presentation/widgets/recordings_section.dart';
@@ -305,7 +305,7 @@ class _Body extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: sizing.spacingXl),
-                _LogoutButton(
+                ProfileLogoutButton(
                   isBusy: controller.isSigningOut,
                   onPressed: onLogout,
                 ),
@@ -338,61 +338,14 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return Stack(
-      children: [
-        // The band is behind the top half of the card, so its height is
-        // fixed and the card decides the header's height.
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: sizing.r(150),
-          child: AuroraBackdrop(
-            waveDepth: sizing.r(26),
-            child: const SizedBox.expand(),
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            sizing.screenPaddingH,
-            sizing.spacingSm,
-            sizing.screenPaddingH,
-            0,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      tr('My profile'),
-                      style: sizing.text.headline.copyWith(
-                        color: AppColors.onBrand,
-                        fontSize: sizing.sp(22),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  _FrostedIconButton(
-                    icon: Icons.settings_rounded,
-                    tooltip: tr('Settings'),
-                    onTap: onSettings,
-                  ),
-                ],
-              ),
-              SizedBox(height: sizing.spacingMd),
-              _IdentityCard(
-                account: account,
-                dashboard: dashboard,
-                onEdit: onEdit,
-              ),
-            ],
-          ),
-        ),
-      ],
+    return ProfileAuroraHeader(
+      title: 'My profile',
+      onSettings: onSettings,
+      card: _IdentityCard(
+        account: account,
+        dashboard: dashboard,
+        onEdit: onEdit,
+      ),
     );
   }
 }
@@ -466,13 +419,13 @@ class _IdentityCard extends StatelessWidget {
                           runSpacing: sizing.spacingXxs,
                           children: [
                             if (blood != null)
-                              _Chip(
+                              ProfileChip(
                                 icon: Icons.bloodtype_rounded,
                                 label: blood.shortLabel,
                                 tint: AppColors.danger,
                               ),
                             if (age != null)
-                              _Chip(
+                              ProfileChip(
                                 icon: Icons.cake_rounded,
                                 label: tr('{n} yrs', {'n': age}),
                                 tint: AppColors.primaryVivid,
@@ -484,25 +437,7 @@ class _IdentityCard extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: sizing.spacingXs),
-                Tooltip(
-                  message: tr('Edit profile'),
-                  child: Material(
-                    color: AppColors.primarySurface,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      onTap: onEdit,
-                      customBorder: const CircleBorder(),
-                      child: SizedBox.square(
-                        dimension: sizing.r(40),
-                        child: Icon(
-                          Icons.edit_rounded,
-                          size: sizing.iconSm,
-                          color: AppColors.primaryVivid,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                ProfileEditButton(onTap: onEdit),
               ],
             ),
           ),
@@ -560,44 +495,6 @@ class _Photo extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.icon, required this.label, required this.tint});
-
-  final IconData icon;
-  final String label;
-  final Color tint;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: sizing.spacingXs,
-        vertical: sizing.r(3),
-      ),
-      decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(sizing.radiusPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: sizing.r(14), color: tint),
-          SizedBox(width: sizing.r(4)),
-          Text(
-            label,
-            style: sizing.text.metaLabel.copyWith(
-              color: tint,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Appointments, recordings, settings and help, two by two.
 class _QuickActions extends StatelessWidget {
   const _QuickActions({
@@ -622,7 +519,7 @@ class _QuickActions extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _QuickTile(
+                child: ProfileQuickTile(
                   icon: Icons.calendar_month_rounded,
                   tint: AppColors.primaryVivid,
                   label: tr('My Appointments'),
@@ -633,7 +530,7 @@ class _QuickActions extends StatelessWidget {
               gap,
               Expanded(
                 child: RecordingsEntry(
-                  builder: (context, summary, open) => _QuickTile(
+                  builder: (context, summary, open) => ProfileQuickTile(
                     icon: Icons.video_library_rounded,
                     tint: const Color(0xFFF59E0B),
                     label: tr('Call recordings'),
@@ -651,7 +548,7 @@ class _QuickActions extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _QuickTile(
+                child: ProfileQuickTile(
                   icon: Icons.tune_rounded,
                   tint: const Color(0xFF6366F1),
                   label: tr('Settings'),
@@ -661,7 +558,7 @@ class _QuickActions extends StatelessWidget {
               ),
               gap,
               Expanded(
-                child: _QuickTile(
+                child: ProfileQuickTile(
                   icon: Icons.support_agent_rounded,
                   tint: AppColors.success,
                   label: tr('Help & support'),
@@ -673,88 +570,6 @@ class _QuickActions extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _QuickTile extends StatelessWidget {
-  const _QuickTile({
-    required this.icon,
-    required this.tint,
-    required this.label,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final String label;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-    final radius = BorderRadius.circular(sizing.radiusLg);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        boxShadow: AppShadows.card,
-      ),
-      child: Material(
-        color: AppColors.surface,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.all(sizing.spacingMd),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: sizing.r(40),
-                      height: sizing.r(40),
-                      decoration: BoxDecoration(
-                        color: tint.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(sizing.radiusMd),
-                      ),
-                      child: Icon(icon, size: sizing.iconSm, color: tint),
-                    ),
-                    const Spacer(),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: sizing.iconXs,
-                      color: AppColors.textTertiary,
-                    ),
-                  ],
-                ),
-                SizedBox(height: sizing.spacingSm),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: sizing.text.cardTitle.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: sizing.r(2)),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: sizing.text.metaLabel.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -939,94 +754,6 @@ class _FactTile extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Soft red rather than an outline: clearly the way out, without shouting
-/// louder than everything above it.
-class _LogoutButton extends StatelessWidget {
-  const _LogoutButton({required this.isBusy, required this.onPressed});
-
-  final bool isBusy;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-    final radius = BorderRadius.circular(sizing.radiusMd);
-
-    return Material(
-      color: AppColors.dangerSurface,
-      borderRadius: radius,
-      child: InkWell(
-        onTap: isBusy ? null : onPressed,
-        borderRadius: radius,
-        child: SizedBox(
-          height: sizing.buttonHeight,
-          child: Center(
-            child: isBusy
-                ? SizedBox.square(
-                    dimension: sizing.iconSm,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation(AppColors.danger),
-                    ),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.logout_rounded,
-                        size: sizing.iconSm,
-                        color: AppColors.danger,
-                      ),
-                      SizedBox(width: sizing.spacingXs),
-                      Text(
-                        tr('Logout'),
-                        style: sizing.text.buttonLabel.copyWith(
-                          color: AppColors.danger,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FrostedIconButton extends StatelessWidget {
-  const _FrostedIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: AppColors.onBrandSurface,
-        shape: CircleBorder(side: BorderSide(color: AppColors.onBrandBorder)),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox.square(
-            dimension: sizing.r(42),
-            child: Icon(icon, size: sizing.iconMd, color: AppColors.onBrand),
-          ),
-        ),
       ),
     );
   }

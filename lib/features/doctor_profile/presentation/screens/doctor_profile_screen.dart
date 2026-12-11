@@ -8,8 +8,6 @@ import '../../../../core/media/profile_photo_picker.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_confirm_dialog.dart';
-import '../../../../core/widgets/appearance_row.dart';
-import '../../../../core/widgets/language_row.dart';
 import '../../../../core/update/app_update_prompt.dart';
 import '../../../../core/widgets/app_refresh_indicator.dart';
 import '../../../../core/widgets/app_version_label.dart';
@@ -19,11 +17,11 @@ import '../../../doctor_onboarding/presentation/screens/practice_setup_screen.da
     show feeSummaryText;
 import '../../../doctor_onboarding/presentation/screens/set_availability_screen.dart'
     show availabilitySummaryText;
-import '../../../home/presentation/widgets/doctor_stats_row.dart';
+import '../../../profile/presentation/widgets/profile_kit.dart';
 import '../../../profile/presentation/widgets/profile_section.dart';
 import '../../../recordings/presentation/widgets/recordings_section.dart';
 import '../controllers/doctor_profile_controller.dart';
-import '../widgets/doctor_profile_header.dart';
+import '../widgets/doctor_identity_card.dart';
 
 /// The doctor's profile as a standalone route.
 ///
@@ -212,39 +210,88 @@ class _Body extends StatelessWidget {
     }
 
     final practice = controller.practice;
+    final stats = dashboard.stats;
+
+    void open(String route) => onOpen(route);
 
     return AppRefreshIndicator(
       onRefresh: controller.load,
-      // No horizontal padding on the list itself: the hero header bleeds to
-      // both edges and under the status bar, and everything below it is inset
-      // by the Padding further down.
+      // No horizontal padding on the list itself: the aurora band bleeds to
+      // both edges, and everything below it is inset by the Padding further
+      // down.
       child: ListView(
         padding: EdgeInsets.only(
           // Clear of the glass nav bar the list scrolls under.
           bottom: sizing.spacingXxl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          DoctorProfileHeader(
-            dashboard: dashboard,
-            onEdit: () => onOpen(AppRoutes.doctorEditProfile),
-            onChangePhoto: onChangePhoto,
-            isSavingPhoto: controller.isSavingPhoto,
+          ProfileAuroraHeader(
+            title: 'My profile',
+            onSettings: () => open(AppRoutes.doctorSettings),
+            card: DoctorIdentityCard(
+              dashboard: dashboard,
+              onEdit: () => open(AppRoutes.doctorEditProfile),
+              onChangePhoto: onChangePhoto,
+              isSavingPhoto: controller.isSavingPhoto,
+            ),
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: sizing.screenPaddingH),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(height: sizing.spacingLg),
+                SizedBox(height: sizing.spacingMd),
                 // An update the doctor put off on the sheet waits here.
+                // Carries its own gap below, so none when it is absent.
                 const AppUpdateCard(),
-                // Moved here from the home screen, which now leads with what
-                // is ahead of the doctor rather than what the day added up to.
-                ProfileSection(
-                  title: "Today's Statistics",
-                  actionLabel: 'Earnings',
-                  onAction: () => onOpen(AppRoutes.doctorEarnings),
-                  child: DoctorStatsRow(stats: dashboard.stats),
+                // The four things a doctor comes to the profile for, as tiles:
+                // the week's hours first, because they change weekly.
+                ProfileTileRow(
+                  left: ProfileQuickTile(
+                    icon: Icons.event_available_rounded,
+                    tint: AppColors.primaryVivid,
+                    label: tr('Set Availability'),
+                    // Empty until the schedule has been read: better than
+                    // telling a doctor with a full week they have nothing set.
+                    subtitle: switch (controller.availability) {
+                      final availability? => availabilitySummaryText(
+                        availability,
+                      ),
+                      null => tr('Your weekly hours'),
+                    },
+                    onTap: onOpenAvailability,
+                  ),
+                  right: ProfileQuickTile(
+                    icon: Icons.trending_up_rounded,
+                    tint: AppColors.success,
+                    label: tr('Earnings'),
+                    subtitle: tr('{amount} today', {
+                      'amount': stats.earningsLabel,
+                    }),
+                    onTap: () => open(AppRoutes.doctorEarnings),
+                  ),
+                ),
+                SizedBox(height: sizing.spacingSm),
+                ProfileTileRow(
+                  // Recordings patients made of their consultations with this
+                  // doctor, by patient.
+                  left: RecordingsEntry(
+                    builder: (context, summary, openRecordings) =>
+                        ProfileQuickTile(
+                          icon: Icons.video_library_rounded,
+                          tint: const Color(0xFFF59E0B),
+                          label: tr('Call recordings'),
+                          subtitle: summary,
+                          onTap: openRecordings,
+                        ),
+                  ),
+                  right: ProfileQuickTile(
+                    icon: Icons.support_agent_rounded,
+                    tint: const Color(0xFF6366F1),
+                    label: tr('Help & support'),
+                    subtitle: tr('Email our team'),
+                    onTap: () => open(AppRoutes.contactSupport),
+                  ),
                 ),
                 SizedBox(height: sizing.spacingXl),
                 ProfileSection(
@@ -253,64 +300,37 @@ class _Body extends StatelessWidget {
                     padded: false,
                     children: [
                       ProfileActionRow(
-                        icon: Icons.event_available_rounded,
-                        label: 'Set Availability',
-                        // Null until the schedule has been read: an empty subtitle
-                        // is better than telling a doctor with a full week that they
-                        // have nothing set up.
-                        subtitle: switch (controller.availability) {
-                          final availability? => availabilitySummaryText(
-                            availability,
-                          ),
-                          null => null,
-                        },
-                        onTap: onOpenAvailability,
-                      ),
-                      ProfileActionRow(
                         icon: Icons.payments_rounded,
                         label: 'Consultation Fees',
-                        // A subtitle, not a `value`: two prices do not fit beside a
-                        // label and a chevron, which is what the row's own comment
-                        // says about anything longer than a few characters.
+                        // A subtitle, not a `value`: two prices do not fit
+                        // beside a label and a chevron.
                         subtitle: switch (practice) {
                           final practice? => feeSummaryText(practice),
                           null => null,
                         },
                         // The practice-setup screen, which is where the fee is
-                        // chosen. It is reachable after approval as well as during
-                        // it, which is why `PATCH /doctors/me/fee` creates the
-                        // record rather than answering 404.
-                        onTap: () => onOpen(AppRoutes.doctorPracticeSetup),
+                        // chosen. It is reachable after approval as well as
+                        // during it, which is why `PATCH /doctors/me/fee`
+                        // creates the record rather than answering 404.
+                        onTap: () => open(AppRoutes.doctorPracticeSetup),
                       ),
                       ProfileActionRow(
                         icon: Icons.groups_rounded,
                         label: 'My Patients',
-                        onTap: () => onOpen(AppRoutes.doctorPatients),
+                        onTap: () => open(AppRoutes.doctorPatients),
                       ),
                       ProfileActionRow(
                         icon: Icons.receipt_long_rounded,
                         label: 'Consultation History',
-                        onTap: () => onOpen(AppRoutes.doctorAppointments),
+                        onTap: () => open(AppRoutes.doctorAppointments),
                       ),
                       ProfileActionRow(
                         icon: Icons.rate_review_rounded,
                         label: 'Patient Reviews',
                         subtitle: 'What patients wrote after a consultation',
-                        onTap: () => onOpen(AppRoutes.doctorReviews),
+                        onTap: () => open(AppRoutes.doctorReviews),
+                        showDivider: false,
                       ),
-                      ProfileActionRow(
-                        icon: Icons.account_balance_rounded,
-                        label: 'Bank & Payouts',
-                        onTap: () => onOpen(AppRoutes.doctorBankAccount),
-                      ),
-                      ProfileActionRow(
-                        icon: Icons.workspace_premium_rounded,
-                        label: 'Credentials & Documents',
-                        onTap: () => onOpen(AppRoutes.doctorCredentials),
-                      ),
-                      // Recordings patients made of their consultations with
-                      // this doctor, by patient.
-                      const RecordingsEntryRow(),
                     ],
                   ),
                 ),
@@ -321,24 +341,62 @@ class _Body extends StatelessWidget {
                     padded: false,
                     children: [
                       ProfileActionRow(
-                        icon: Icons.notifications_rounded,
-                        label: 'Notifications',
-                        subtitle: 'What we ping you about',
-                        onTap: () => onOpen(AppRoutes.doctorSettings),
+                        icon: Icons.account_balance_rounded,
+                        label: 'Bank & Payouts',
+                        onTap: () => open(AppRoutes.doctorBankAccount),
                       ),
-                      const LanguageRow(),
-                      const AppearanceRow(),
                       ProfileActionRow(
-                        icon: Icons.trending_up_rounded,
-                        label: 'Earnings',
-                        onTap: () => onOpen(AppRoutes.doctorEarnings),
+                        icon: Icons.workspace_premium_rounded,
+                        label: 'Credentials & Documents',
+                        onTap: () => open(AppRoutes.doctorCredentials),
+                      ),
+                      ProfileActionRow(
+                        icon: Icons.tune_rounded,
+                        label: 'Settings',
+                        subtitle: 'Alerts, language & appearance',
+                        onTap: () => open(AppRoutes.doctorSettings),
                         showDivider: false,
                       ),
                     ],
                   ),
                 ),
                 SizedBox(height: sizing.spacingXl),
-                _LogoutButton(
+                // The notice, the policies, the terms and a way out — the
+                // same as on the patient's profile.
+                ProfileSection(
+                  title: 'Help & Legal',
+                  child: ProfileCard(
+                    padded: false,
+                    children: [
+                      ProfileActionRow(
+                        icon: Icons.shield_outlined,
+                        label: 'Data Protection',
+                        subtitle: 'What we collect, and your rights (DPDP)',
+                        onTap: () => open(AppRoutes.dataProtection),
+                      ),
+                      ProfileActionRow(
+                        icon: Icons.lock_outline_rounded,
+                        label: 'Privacy Policy',
+                        onTap: () => open(AppRoutes.privacyPolicy),
+                      ),
+                      ProfileActionRow(
+                        icon: Icons.description_outlined,
+                        label: 'Terms & Conditions',
+                        onTap: () => open(AppRoutes.termsAndConditions),
+                      ),
+                      ProfileActionRow(
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Delete Account',
+                        subtitle: 'Email us to close your account',
+                        destructive: true,
+                        onTap: () => open(AppRoutes.deleteAccount),
+                        showDivider: false,
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: sizing.spacingXl),
+                ProfileLogoutButton(
                   isBusy: controller.isSigningOut,
                   onPressed: onLogout,
                 ),
@@ -403,54 +461,6 @@ class _PhotoSheet extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Outlined rather than filled: destructive, but not the screen's main action.
-class _LogoutButton extends StatelessWidget {
-  const _LogoutButton({required this.isBusy, required this.onPressed});
-
-  final bool isBusy;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return OutlinedButton(
-      onPressed: isBusy ? null : onPressed,
-      style: OutlinedButton.styleFrom(
-        minimumSize: Size.fromHeight(sizing.buttonHeight),
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.danger,
-        side: BorderSide(color: AppColors.danger),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(sizing.radiusMd),
-        ),
-      ),
-      child: isBusy
-          ? SizedBox.square(
-              dimension: sizing.iconSm,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation(AppColors.danger),
-              ),
-            )
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.logout_rounded, size: sizing.iconSm),
-                SizedBox(width: sizing.spacingXs),
-                Text(
-                  tr('Logout'),
-                  style: sizing.text.buttonLabel.copyWith(
-                    color: AppColors.danger,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
     );
   }
 }

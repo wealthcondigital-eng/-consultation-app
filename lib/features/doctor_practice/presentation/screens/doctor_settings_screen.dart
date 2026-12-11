@@ -10,12 +10,16 @@ import '../../../../core/widgets/app_switch_row.dart';
 import '../../../../core/widgets/app_top_bar.dart';
 import '../../../../core/widgets/app_version_label.dart';
 import '../../../../core/widgets/responsive_page.dart';
+import '../../../../core/widgets/appearance_row.dart';
+import '../../../../core/widgets/language_row.dart';
+import '../../../profile/presentation/widgets/profile_kit.dart';
 import '../../../profile/presentation/widgets/profile_section.dart';
 import '../../domain/entities/doctor_settings.dart';
 import '../controllers/doctor_settings_controller.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 
-/// Settings: what the doctor agrees to be pinged about.
+/// Settings: what the doctor agrees to be pinged about, and how the app looks
+/// and speaks.
 ///
 /// The first switch is not decoration. `ConsultationsService` reads
 /// `newConsultations` when choosing who to ring, so turning it off actually
@@ -95,6 +99,13 @@ class _Body extends StatelessWidget {
 
   final DoctorSettingsController controller;
 
+  static IconData _iconOf(DoctorNotificationToggle toggle) => switch (toggle) {
+    DoctorNotificationToggle.newConsultations => Icons.videocam_rounded,
+    DoctorNotificationToggle.chatMessages => Icons.chat_bubble_rounded,
+    DoctorNotificationToggle.payouts => Icons.account_balance_wallet_rounded,
+    DoctorNotificationToggle.platformUpdates => Icons.campaign_rounded,
+  };
+
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
@@ -112,15 +123,18 @@ class _Body extends StatelessWidget {
     }
 
     final toggles = DoctorNotificationToggle.values;
+    final onCount = toggles.where((t) => t.from(controller.settings)).length;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
         sizing.screenPaddingH,
-        sizing.spacingMd,
+        sizing.spacingSm,
         sizing.screenPaddingH,
         sizing.spacingXxl,
       ),
       children: [
+        ProfileSettingsSummary(onCount: onCount, total: toggles.length),
+        SizedBox(height: sizing.spacingLg),
         if (!controller.settings.newConsultations) ...[
           const _OfflineWarning(),
           SizedBox(height: sizing.spacingMd),
@@ -132,6 +146,7 @@ class _Body extends StatelessWidget {
             children: [
               for (final (index, toggle) in toggles.indexed)
                 AppSwitchRow(
+                  icon: _iconOf(toggle),
                   label: toggle.label,
                   description: toggle.description,
                   value: toggle.from(controller.settings),
@@ -145,6 +160,16 @@ class _Body extends StatelessWidget {
                   showDivider: index < toggles.length - 1,
                 ),
             ],
+          ),
+        ),
+        SizedBox(height: sizing.spacingXl),
+        // The app's own look and language. They used to sit on the profile;
+        // they are settings, so they are here — as on the patient's side.
+        const ProfileSection(
+          title: 'Preferences',
+          child: ProfileCard(
+            padded: false,
+            children: [LanguageRow(), AppearanceRow(showDivider: false)],
           ),
         ),
         SizedBox(height: sizing.spacingXl),

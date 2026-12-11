@@ -2,19 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// The app's mark: a consultation bubble with a medical cross cut out of it.
+/// The app's mark: a heart with a heartbeat line cut through it.
 ///
-/// Two ideas in one silhouette. The bubble says this is a *conversation* —
-/// which is the whole product, and the thing a plain cross never said; the
-/// cross says what the conversation is about. A cross alone is the most
-/// over-used mark in healthcare and reads as a pharmacy, a first-aid kit or a
-/// hospital sign long before it reads as a doctor you can talk to.
+/// The heart says care, the pulse says a live connection to a doctor — the
+/// consultation happening now rather than a hospital sign. The source artwork
+/// is `assets/branding/app_logo_mark.svg`; this painter draws the same shapes
+/// on the same 100 × 90 grid.
 ///
-/// The cross is a **hole**, not a second colour. One fill means the mark works
-/// on the brand gradient, on white, in a notification tray and punched out of a
-/// monochrome status bar without needing a variant for each — and a shape that
-/// survives being reduced to one colour is a shape that survives being 18
-/// pixels wide.
+/// The pulse is a **hole**, not a second colour. One fill means the mark works
+/// on the brand gradient, on white, in a notification tray and as Android's
+/// single-colour themed icon without a variant for each.
 ///
 /// Drawn rather than shipped as a bitmap, so it stays crisp at every size the
 /// responsive scale produces and can be recoloured by the caller.
@@ -24,11 +21,11 @@ class AppLogoMark extends StatelessWidget {
   /// The width of the mark. Height follows the aspect ratio below.
   final double size;
 
-  /// What the bubble is filled with. The cross shows whatever is behind.
+  /// What the heart is filled with. The pulse shows whatever is behind.
   final Color? color;
 
-  /// Slightly taller than wide: the tail hangs below the body.
-  static const double aspectRatio = 100 / 92;
+  /// A little wider than tall, like the heart.
+  static const double aspectRatio = 100 / 90;
 
   @override
   Widget build(BuildContext context) {
@@ -47,10 +44,10 @@ class _LogoPainter extends CustomPainter {
 
   final Color color;
 
-  /// The mark is designed on a 100 × 92 grid and scaled from there, so every
+  /// The mark is designed on a 100 × 90 grid and scaled from there, so every
   /// proportion below is a fixed relationship rather than a number that has to
   /// be re-tuned per size.
-  static const Size _grid = Size(100, 92);
+  static const Size _grid = Size(100, 90);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -58,65 +55,50 @@ class _LogoPainter extends CustomPainter {
     canvas.save();
     canvas.scale(scale);
 
+    // A layer of its own, so clearing the pulse punches through the heart
+    // only and not whatever the mark is drawn over.
+    canvas.saveLayer(Offset.zero & _grid, Paint());
     canvas.drawPath(
-      Path.combine(PathOperation.difference, _bubble(), _cross()),
+      _heart(),
       Paint()
         ..color = color
         ..isAntiAlias = true,
     );
+    canvas.drawPath(
+      _pulse(),
+      Paint()
+        ..blendMode = BlendMode.clear
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true,
+    );
+    canvas.restore();
 
     canvas.restore();
   }
 
-  /// The rounded body plus the tail, as one shape.
-  static Path _bubble() {
-    final body = Path()
-      ..addRRect(RRect.fromLTRBR(4, 2, 96, 70, const Radius.circular(24)));
+  static Path _heart() => Path()
+    ..moveTo(50, 86)
+    ..cubicTo(20, 65, 4, 49, 4, 29)
+    ..cubicTo(4, 14, 15, 4, 29, 4)
+    ..cubicTo(38, 4, 46, 9, 50, 16)
+    ..cubicTo(54, 9, 62, 4, 71, 4)
+    ..cubicTo(85, 4, 96, 14, 96, 29)
+    ..cubicTo(96, 49, 80, 65, 50, 86)
+    ..close();
 
-    // Swept rather than a plain triangle: a straight-edged tail reads as a
-    // bookmark at small sizes, and the curve is what makes it a speech bubble.
-    final tail = Path()
-      ..moveTo(26, 62)
-      ..quadraticBezierTo(28, 86, 20, 90)
-      ..quadraticBezierTo(44, 86, 54, 62)
-      ..close();
-
-    return Path.combine(PathOperation.union, body, tail);
-  }
-
-  /// The cut-out. Centred on the body, not on the whole mark — the tail is
-  /// below it, and centring on the bounding box would push the cross low.
-  static Path _cross() {
-    const centreX = 50.0;
-    const centreY = 36.0;
-    const arm = 38.0;
-    const thickness = 13.0;
-    const radius = Radius.circular(3.5);
-
-    final vertical = Path()
-      ..addRRect(
-        RRect.fromLTRBR(
-          centreX - thickness / 2,
-          centreY - arm / 2,
-          centreX + thickness / 2,
-          centreY + arm / 2,
-          radius,
-        ),
-      );
-
-    final horizontal = Path()
-      ..addRRect(
-        RRect.fromLTRBR(
-          centreX - arm / 2,
-          centreY - thickness / 2,
-          centreX + arm / 2,
-          centreY + thickness / 2,
-          radius,
-        ),
-      );
-
-    return Path.combine(PathOperation.union, vertical, horizontal);
-  }
+  /// Flat, a small rise, a dip, the tall spike, then flat again — read left
+  /// to right as a beat. Runs past the heart's edges so it cuts clean through.
+  static Path _pulse() => Path()
+    ..moveTo(2, 46)
+    ..lineTo(30, 46)
+    ..lineTo(37, 34)
+    ..lineTo(46, 62)
+    ..lineTo(56, 20)
+    ..lineTo(63, 46)
+    ..lineTo(98, 46);
 
   @override
   bool shouldRepaint(_LogoPainter oldDelegate) => oldDelegate.color != color;

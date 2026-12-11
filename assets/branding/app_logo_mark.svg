@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Teleconsult mark: a heart with a heartbeat line cut through it.
+     One colour, the pulse is a hole, so it works on the brand teal, on white
+     and as Android's single-colour themed icon. 100 x 90 grid. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 90" width="100" height="90">
+  <defs>
+    <mask id="pulse">
+      <rect width="100" height="90" fill="#fff"/>
+      <polyline points="2,46 30,46 37,34 46,62 56,20 63,46 98,46"
+                fill="none" stroke="#000" stroke-width="7"
+                stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <path mask="url(#pulse)" fill="#1B7B80"
+        d="M50 86 C20 65 4 49 4 29 C4 14 15 4 29 4 C38 4 46 9 50 16 C54 9 62 4 71 4 C85 4 96 14 96 29 C96 49 80 65 50 86 Z"/>
+</svg>

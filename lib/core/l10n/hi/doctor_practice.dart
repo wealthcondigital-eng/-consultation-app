@@ -281,4 +281,9 @@ const Map<String, String> hiDoctorPractice = {
   'Refresh': 'रिफ़्रेश करें',
   'Give a reason the doctor can act on, of at least 10 characters.':
       'कम से कम 10 अक्षरों का ऐसा कारण लिखें जिस पर डॉक्टर कार्रवाई कर सकें।',
+
+  // ── Doctor profile redesign ───────────────────────────────────────────────
+  'Your weekly hours': 'आपके साप्ताहिक घंटे',
+  '{amount} today': 'आज {amount}',
+  'Alerts, language & appearance': 'सूचनाएँ, भाषा और रूप',
 };

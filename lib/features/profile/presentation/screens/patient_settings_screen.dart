@@ -14,6 +14,7 @@ import '../../../../core/widgets/language_row.dart';
 import '../../../../core/widgets/responsive_page.dart';
 import '../../domain/entities/notification_settings.dart';
 import '../controllers/patient_settings_controller.dart';
+import '../widgets/profile_kit.dart';
 import '../widgets/profile_section.dart';
 import '../../../../core/widgets/app_snackbar.dart';
 
@@ -130,7 +131,7 @@ class _Body extends StatelessWidget {
         sizing.spacingXxl,
       ),
       children: [
-        _Summary(onCount: onCount, total: toggles.length),
+        ProfileSettingsSummary(onCount: onCount, total: toggles.length),
         SizedBox(height: sizing.spacingLg),
         ProfileSection(
           title: 'Notifications',
@@ -170,74 +171,6 @@ class _Body extends StatelessWidget {
         SizedBox(height: sizing.spacingXl),
         const AppVersionLabel(),
       ],
-    );
-  }
-}
-
-/// The screen's headline: what it controls, and how much of it is on.
-class _Summary extends StatelessWidget {
-  const _Summary({required this.onCount, required this.total});
-
-  final int onCount;
-  final int total;
-
-  @override
-  Widget build(BuildContext context) {
-    final sizing = context.sizing;
-
-    return Container(
-      padding: EdgeInsets.all(sizing.spacingMd),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(sizing.radiusLg),
-        gradient: LinearGradient(
-          colors: [AppPalette.dark.gradientStart, AppPalette.dark.gradientEnd],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: sizing.r(48),
-            height: sizing.r(48),
-            decoration: BoxDecoration(
-              color: AppColors.onBrandSurface,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.onBrandBorder),
-            ),
-            child: Icon(
-              Icons.tune_rounded,
-              size: sizing.iconMd,
-              color: AppColors.onBrand,
-            ),
-          ),
-          SizedBox(width: sizing.spacingSm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Make the app work your way'),
-                  style: sizing.text.cardTitle.copyWith(
-                    color: AppColors.onBrand,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: sizing.r(2)),
-                Text(
-                  tr('{on} of {total} notifications on', {
-                    'on': '$onCount',
-                    'total': '$total',
-                  }),
-                  style: sizing.text.metaLabel.copyWith(
-                    color: AppColors.onBrandMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

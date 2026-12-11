@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Teleconsult app icon: the white mark on the brand gradient (AppLogoTile).
+     The launcher PNGs are generated from the Flutter widget, not this file:
+       flutter test test/branding/generate_launcher_icons_test.dart --update-goldens
+       node tool/png_strip_alpha.js ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1B7B80"/>
+      <stop offset="1" stop-color="#246D74"/>
+    </linearGradient>
+    <mask id="pulse">
+      <rect width="100" height="90" fill="#fff"/>
+      <polyline points="2,46 30,46 37,34 46,62 56,20 63,46 98,46"
+                fill="none" stroke="#000" stroke-width="7"
+                stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g transform="translate(215.04 244.74) scale(5.9392)">
+    <path mask="url(#pulse)" fill="#fff"
+          d="M50 86 C20 65 4 49 4 29 C4 14 15 4 29 4 C38 4 46 9 50 16 C54 9 62 4 71 4 C85 4 96 14 96 29 C96 49 80 65 50 86 Z"/>
+  </g>
+</svg>
