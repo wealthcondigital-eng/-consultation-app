@@ -161,9 +161,10 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
                       ConsultationFeeField(
                         kind: ConsultationFeeKind.video,
                         setup: setup,
-                        errorText: _controller.showErrors
-                            ? ConsultationFeeKind.video.errorFor(setup)
-                            : null,
+                        // At once, not only after a save attempt: a typed 0
+                        // disables Continue, and a disabled button with no
+                        // reason beside it reads as broken.
+                        errorText: ConsultationFeeKind.video.errorFor(setup),
                         onChanged: (fee) =>
                             _controller.setFee(ConsultationFeeKind.video, fee),
                       ),
@@ -171,9 +172,10 @@ class _PracticeSetupScreenState extends State<PracticeSetupScreen> {
                       ConsultationFeeField(
                         kind: ConsultationFeeKind.audio,
                         setup: setup,
-                        errorText: _controller.showErrors
-                            ? ConsultationFeeKind.audio.errorFor(setup)
-                            : null,
+                        // At once, not only after a save attempt: a typed 0
+                        // disables Continue, and a disabled button with no
+                        // reason beside it reads as broken.
+                        errorText: ConsultationFeeKind.audio.errorFor(setup),
                         onChanged: (fee) =>
                             _controller.setFee(ConsultationFeeKind.audio, fee),
                         // One tap instead of re-typing a number they have just

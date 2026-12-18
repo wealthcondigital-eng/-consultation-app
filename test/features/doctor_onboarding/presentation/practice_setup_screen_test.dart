@@ -145,6 +145,28 @@ void main() {
       expect((await _save(tester)).onPressed, isNull);
     });
 
+    testWidgets('a fee of 0 is refused at once, and says why', (tester) async {
+      await _open(tester, const Size(402, 874));
+
+      for (final kind in ConsultationFeeKind.values) {
+        await tester.enterText(_amountField(kind), '0');
+        await tester.pump();
+
+        // Before any save attempt: a disabled button with no reason beside it
+        // reads as broken.
+        expect(
+          find.text('A consultation fee has to be at least ₹1.'),
+          findsOneWidget,
+        );
+        expect((await _save(tester)).onPressed, isNull);
+
+        await tester.enterText(_amountField(kind), '300');
+        await tester.pump();
+      }
+
+      expect((await _save(tester)).onPressed, isNotNull);
+    });
+
     testWidgets('a fee over the ceiling is refused with the right reason', (
       tester,
     ) async {

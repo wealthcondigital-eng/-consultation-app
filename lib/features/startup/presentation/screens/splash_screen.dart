@@ -38,7 +38,7 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// How long the brand stays up, even when the decision is instant.
   ///
   /// Long enough to read the wordmark, short enough that a returning user does
@@ -63,6 +63,14 @@ class _SplashScreenState extends State<SplashScreen>
     end: 1,
   ).animate(CurvedAnimation(parent: _intro, curve: Curves.easeOutCubic));
 
+  /// The heartbeat behind the badge: rings that leave it and fade, on a loop
+  /// for as long as the splash is up. Started after the first frame so the
+  /// intro, not the loop, is what the eye catches first.
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
   Timer? _slowLaunch;
 
   /// The remainder of the dwell, and the future [_resolve] is waiting on for it.
@@ -78,6 +86,12 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Still where reduced motion is asked for: the rings are decoration.
+      if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+        _pulse.repeat();
+      }
+    });
     _slowLaunch = Timer(_minimumDwell, () {
       if (mounted) setState(() => _isSlow = true);
     });
@@ -89,6 +103,7 @@ class _SplashScreenState extends State<SplashScreen>
     _slowLaunch?.cancel();
     _releaseDwell();
     _intro.dispose();
+    _pulse.dispose();
     super.dispose();
   }
 
@@ -214,19 +229,21 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
+    // Room for the maker line and, on a slow launch, the spinner above it —
+    // matched at the top so the lockup stays on the optical centre.
+    final footer = sizing.spacingXxxl + sizing.iconSm + sizing.spacingXs;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Light icons at both ends: the gradient is the whole screen here, with
       // no white sheet at the bottom to hold the navigation bar.
       value: SystemUiOverlayStyle.light.copyWith(
         statusBarColor: Colors.transparent,
-        systemNavigationBarColor: AppColors.primaryEnd,
+        systemNavigationBarColor: _SplashBackdrop.bottom,
         systemNavigationBarIconBrightness: Brightness.light,
       ),
       child: Scaffold(
         backgroundColor: AppColors.primary,
-        body: DecoratedBox(
-          decoration: BoxDecoration(gradient: AppColors.brandSweep),
+        body: _SplashBackdrop(
           child: SafeArea(
             child: Padding(
               padding: EdgeInsets.symmetric(
@@ -234,25 +251,38 @@ class _SplashScreenState extends State<SplashScreen>
                 vertical: sizing.screenPaddingV,
               ),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  // Balances the progress row below, so the lockup sits on the
+                  // Balances the footer below, so the lockup sits on the
                   // optical centre rather than being nudged up by it.
-                  SizedBox(height: sizing.spacingXxxl),
+                  SizedBox(height: footer),
                   Expanded(
                     child: Center(
                       child: FadeTransition(
                         opacity: _fade,
                         child: ScaleTransition(
                           scale: _scale,
-                          child: const _SplashLockup(),
+                          child: _SplashLockup(pulse: _pulse),
                         ),
                       ),
                     ),
                   ),
+                  // The maker line always; the spinner above it only once a
+                  // launch has outrun the dwell.
                   SizedBox(
-                    height: sizing.spacingXxxl,
-                    child: _isSlow ? const _SlowLaunchHint() : null,
+                    height: footer,
+                    child: FadeTransition(
+                      opacity: _fade,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (_isSlow) ...[
+                            const _SlowLaunchHint(),
+                            SizedBox(height: sizing.spacingXs),
+                          ],
+                          const _MakerLine(),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -264,26 +294,126 @@ class _SplashScreenState extends State<SplashScreen>
   }
 }
 
+/// A deep teal, lighter at the top, with two soft glows — the light the
+/// home screen's aurora header is built from, so launch and home read as one
+/// surface.
+class _SplashBackdrop extends StatelessWidget {
+  const _SplashBackdrop({required this.child});
+
+  final Widget child;
+
+  static const Color top = Color(0xFF1F8C91);
+  static const Color bottom = Color(0xFF0E4A4E);
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [top, Color(0xFF176A6F), bottom],
+          stops: [0, 0.55, 1],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const _Glow(
+            alignment: Alignment(-1.1, -0.85),
+            color: Color(0x5532D3C9),
+          ),
+          const _Glow(
+            alignment: Alignment(1.2, 0.35),
+            color: Color(0x3348B6FF),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _Glow extends StatelessWidget {
+  const _Glow({required this.alignment, required this.color});
+
+  final Alignment alignment;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context).shortestSide * 1.1;
+
+    return IgnorePointer(
+      child: Align(
+        alignment: alignment,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: RadialGradient(colors: [color, color.withAlpha(0)]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Badge, wordmark and tagline, at the size a launch screen can afford.
 class _SplashLockup extends StatelessWidget {
-  const _SplashLockup();
+  const _SplashLockup({required this.pulse});
+
+  final Animation<double> pulse;
 
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
     final text = sizing.text;
+    final badge = sizing.r(120);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // The mark alone, without the tinted disc it used to sit in. A
-        // speech bubble inside a circle is two containers arguing; the
-        // silhouette is the logo, and on the gradient it needs no help.
-        AppLogoMark(size: sizing.brandMarkSize, color: AppColors.onBrand),
-        SizedBox(height: sizing.spacingXl),
+        SizedBox.square(
+          // Room for the rings to travel before they fade.
+          dimension: badge * 1.9,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              _PulseRings(animation: pulse, diameter: badge),
+              Container(
+                width: badge,
+                height: badge,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF062F32).withValues(alpha: 0.35),
+                      blurRadius: sizing.r(28),
+                      offset: Offset(0, sizing.r(12)),
+                    ),
+                  ],
+                ),
+                // The mark in brand teal on white: the heart reads as the
+                // product, and the pulse cut through it shows the white disc.
+                child: AppLogoMark(
+                  size: badge * 0.56,
+                  color: AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: sizing.spacingMd),
         Text(
           AppBrand.name,
-          style: text.brandTitle.copyWith(color: AppColors.onBrand),
+          style: text.brandTitle.copyWith(
+            color: AppColors.onBrand,
+            letterSpacing: -0.5,
+          ),
         ),
         SizedBox(height: sizing.spacingXs),
         Text(
@@ -292,6 +422,85 @@ class _SplashLockup extends StatelessWidget {
           textAlign: TextAlign.center,
         ),
       ],
+    );
+  }
+}
+
+/// Two rings leaving the badge half a beat apart, growing and fading — a
+/// heartbeat you can see, without a single element that moves on its own.
+class _PulseRings extends StatelessWidget {
+  const _PulseRings({required this.animation, required this.diameter});
+
+  final Animation<double> animation;
+  final double diameter;
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, _) => CustomPaint(
+          size: Size.square(diameter * 1.9),
+          painter: _RingsPainter(progress: animation.value, diameter: diameter),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingsPainter extends CustomPainter {
+  const _RingsPainter({required this.progress, required this.diameter});
+
+  final double progress;
+  final double diameter;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final maxGrowth = (size.shortestSide - diameter) / 2;
+
+    // A soft halo that is always there, so the badge has a ring around it
+    // even on the frame before the loop starts and with motion turned off.
+    canvas.drawCircle(
+      centre,
+      diameter / 2 + maxGrowth * 0.18,
+      Paint()..color = Colors.white.withValues(alpha: 0.10),
+    );
+
+    for (final offset in [0.0, 0.5]) {
+      final t = (progress + offset) % 1.0;
+      final eased = Curves.easeOutCubic.transform(t);
+      canvas.drawCircle(
+        centre,
+        diameter / 2 + maxGrowth * eased,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Colors.white.withValues(alpha: 0.45 * (1 - t)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RingsPainter old) => old.progress != progress;
+}
+
+/// Who makes the app, quietly, where the progress hint would otherwise be.
+class _MakerLine extends StatelessWidget {
+  const _MakerLine();
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+
+    return Center(
+      child: Text(
+        tr('by Neslife Research'),
+        style: sizing.text.metaLabel.copyWith(
+          color: AppColors.onBrandMuted,
+          letterSpacing: 0.4,
+        ),
+      ),
     );
   }
 }
@@ -307,7 +516,7 @@ class _SlowLaunchHint extends StatelessWidget {
 
     return Center(
       child: SizedBox.square(
-        dimension: sizing.iconMd,
+        dimension: sizing.iconSm,
         child: const CircularProgressIndicator(
           strokeWidth: 2,
           color: AppColors.onBrandMuted,

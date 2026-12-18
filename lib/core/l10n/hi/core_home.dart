@@ -376,6 +376,7 @@ const Map<String, String> hiCoreHome = {
   'Your consultation is starting': 'आपका परामर्श शुरू हो रहा है',
   // Onboarding and startup
   'Care. Anytime. Anywhere.': 'देखभाल। कभी भी। कहीं भी।',
+  'by Neslife Research': 'Neslife Research द्वारा',
   'Trusted by doctors. Loved by patients.':
       'डॉक्टरों का भरोसा। मरीज़ों की पसंद।',
   'Choose how you want to continue': 'चुनें कि आप कैसे आगे बढ़ना चाहते हैं',
