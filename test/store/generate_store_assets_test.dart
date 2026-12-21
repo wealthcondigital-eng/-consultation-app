@@ -568,7 +568,7 @@ class _FeatureGraphic extends StatelessWidget {
                 ),
                 SizedBox(height: 22),
                 Text(
-                  'Your doctor, just a call away.',
+                  'Trusted care, wherever you are.',
                   style: TextStyle(
                     fontFamily: 'Roboto',
                     fontSize: 26,
