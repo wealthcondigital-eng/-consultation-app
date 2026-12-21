@@ -13,7 +13,7 @@ abstract final class AppBrand {
   static const String name = 'Teleconsult';
 
   /// Under the wordmark on the splash and the landing screen.
-  static const String tagline = 'Care. Anytime. Anywhere.';
+  static const String tagline = 'Your doctor, just a call away.';
 
   /// The company behind it, as it appears on a contract or a payment.
   ///

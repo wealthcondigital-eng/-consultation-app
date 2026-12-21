@@ -267,6 +267,20 @@ void main() {
     configureDependencies();
   });
 
+  // The in-app updater listens on a platform event channel from the first
+  // frame. Under test there is no Play Core behind it, and the stream error
+  // fails the screenshot rather than going through `FlutterError.onError`.
+  setUp(() {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    for (final channel in ['consult/app_update/events', 'consult/app_update']) {
+      messenger.setMockMethodCallHandler(
+        MethodChannel(channel),
+        (call) async => null,
+      );
+    }
+  });
+
   group('store assets', skip: !_enabled, () {
     testWidgets('app icon 512x512', (tester) async {
       tester.view
@@ -387,6 +401,12 @@ void main() {
             1,
             '$_out/${device.folder}/${shot.file}.png',
           );
+
+          // Some screens run timers past their last frame (the doctor home's
+          // online heartbeat). Unmount, then let them run out, so the test
+          // does not fail on a timer left pending after the shot is taken.
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(minutes: 5));
         });
       }
     }
@@ -548,7 +568,7 @@ class _FeatureGraphic extends StatelessWidget {
                 ),
                 SizedBox(height: 22),
                 Text(
-                  'Care. Anytime. Anywhere.',
+                  'Your doctor, just a call away.',
                   style: TextStyle(
                     fontFamily: 'Roboto',
                     fontSize: 26,

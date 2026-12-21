@@ -38,7 +38,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text(AppBrand.name), findsOneWidget);
-        expect(find.text('Care. Anytime. Anywhere.'), findsOneWidget);
+        expect(find.text('Your doctor, just a call away.'), findsOneWidget);
         expect(find.text('Continue as Patient'), findsOneWidget);
         expect(find.text('Continue as Doctor'), findsOneWidget);
         expect(
