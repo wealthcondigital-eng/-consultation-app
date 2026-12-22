@@ -36,6 +36,7 @@ class OtpAuthRemoteDataSource implements AuthRemoteDataSource {
     final json = await _client.post(
       '/auth/otp/request',
       body: {'phone': e164PhoneNumber},
+      integrityAction: 'otp_request',
     );
 
     final verificationId = json['verificationId'];
@@ -91,7 +92,11 @@ class OtpAuthRemoteDataSource implements AuthRemoteDataSource {
       body['role'] = role;
     }
 
-    final json = await _client.post('/auth/otp/verify', body: body);
+    final json = await _client.post(
+      '/auth/otp/verify',
+      body: body,
+      integrityAction: 'login',
+    );
 
     final token = json['token'];
     final expiresInSeconds = json['expiresInSeconds'];

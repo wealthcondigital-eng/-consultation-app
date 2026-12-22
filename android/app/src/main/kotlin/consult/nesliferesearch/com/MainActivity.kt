@@ -47,6 +47,9 @@ class MainActivity : FlutterActivity() {
 
         appUpdate = AppUpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
 
+        // Play Integrity tokens for login, booking and payment requests.
+        IntegrityBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+
         // Mixes and shrinks a recorded consultation before it is uploaded.
         // Holds the application context, not this activity: an export can
         // outlive the screen that started it.

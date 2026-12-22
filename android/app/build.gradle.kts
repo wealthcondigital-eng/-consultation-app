@@ -87,6 +87,8 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // Google Play in-app updates, called from AppUpdateBridge.kt.
     implementation("com.google.android.play:app-update:2.1.0")
+    // Play Integrity (standard requests), called from IntegrityBridge.kt.
+    implementation("com.google.android.play:integrity:1.4.0")
     // Media3 Transformer, for RecordingComposer.kt: mixes the two halves of a
     // recorded consultation and shrinks them on the phone before upload. Kept
     // at the version video_player_android already pulls in, so the app ships

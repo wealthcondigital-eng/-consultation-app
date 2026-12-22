@@ -41,6 +41,18 @@ class AppConfig {
 
   static bool get hasApi => apiBaseUrl.isNotEmpty;
 
+  // --- Play Integrity -------------------------------------------------------
+
+  /// The Google Cloud project number Play Integrity tokens are issued for:
+  /// the project linked under Play Console, Protected with Play, Play
+  /// Integrity API. Defaults to the Firebase project (online-consultation-37554),
+  /// whose service account the server already holds, so that is the project to
+  /// link. 0 turns the checks off. See lib/core/integrity/play_integrity.dart.
+  static const int playIntegrityProjectNumber = int.fromEnvironment(
+    'PLAY_INTEGRITY_PROJECT_NUMBER',
+    defaultValue: 505105017093,
+  );
+
   // --- Payments -------------------------------------------------------------
 
   /// The Razorpay **key id**, e.g. `rzp_test_xxxxxxxx`.

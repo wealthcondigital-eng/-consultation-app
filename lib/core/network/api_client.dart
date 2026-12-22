@@ -9,6 +9,7 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import '../config/app_config.dart';
 import 'connectivity_monitor.dart';
 import '../error/failure.dart';
+import '../integrity/play_integrity.dart';
 import '../logging/auth_logger.dart';
 import '../session/auth_session.dart';
 import '../session/session_expiry.dart';
@@ -59,13 +60,26 @@ class ApiClient {
         signalsExpiry: signalsExpiry,
       );
 
+  /// [integrityAction] names a sensitive request (login, booking, payment):
+  /// a Play Integrity token for it is fetched first and sent in headers the
+  /// server records. It never stops the request; see [PlayIntegrity].
   Future<Map<String, Object?>> post(
     String path, {
     Map<String, Object?> body = const {},
-  }) => _send(
-    'POST $path',
-    () => _http.post(_uri(path), headers: _headers(), body: jsonEncode(body)),
-  );
+    String? integrityAction,
+  }) async {
+    final integrity = integrityAction == null
+        ? const <String, String>{}
+        : await PlayIntegrity.headersFor(integrityAction);
+    return _send(
+      'POST $path',
+      () => _http.post(
+        _uri(path),
+        headers: {..._headers(), ...integrity},
+        body: jsonEncode(body),
+      ),
+    );
+  }
 
   /// Partial update. Used where the app edits some fields of a record and must
   /// not send the ones it does not own — a patient's verified phone number, for

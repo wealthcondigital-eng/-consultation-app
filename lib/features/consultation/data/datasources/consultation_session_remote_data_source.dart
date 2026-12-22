@@ -213,6 +213,7 @@ class ApiConsultationSessionRemoteDataSource
   }) async {
     final body = await _client.post(
       '/consultations/instant',
+      integrityAction: 'booking_instant',
       body: {
         'mode': mode.name,
         'speciality': ?speciality,
@@ -243,6 +244,7 @@ class ApiConsultationSessionRemoteDataSource
     try {
       body = await _client.post(
         '/consultations/schedule',
+        integrityAction: 'booking_schedule',
         body: {
           'doctorId': doctorId,
           'mode': mode.name,

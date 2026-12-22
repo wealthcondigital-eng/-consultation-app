@@ -55,6 +55,7 @@ class ApiPaymentRemoteDataSource implements PaymentRemoteDataSource {
   }) async {
     final json = await _api.post(
       '/payments/order',
+      integrityAction: 'payment_order',
       body: {
         'doctorId': doctorId,
         'mode': mode,
@@ -99,6 +100,7 @@ class ApiPaymentRemoteDataSource implements PaymentRemoteDataSource {
   }) async {
     final json = await _api.post(
       '/payments/verify',
+      integrityAction: 'payment_verify',
       body: {
         'razorpayOrderId': orderId,
         'razorpayPaymentId': paymentId,
