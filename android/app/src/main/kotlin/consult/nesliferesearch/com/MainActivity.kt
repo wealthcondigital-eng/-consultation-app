@@ -2,6 +2,7 @@ package consult.nesliferesearch.com
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.graphics.Color
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -9,14 +10,21 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.WindowManager
-import io.flutter.embedding.android.FlutterActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 /** The action the callkit plugin launches the app with on Accept. */
 private const val CALLKIT_ACCEPT = "com.hiennv.flutter_callkit_incoming.ACTION_CALL_ACCEPT"
 
-class MainActivity : FlutterActivity() {
+/**
+ * A [FlutterFragmentActivity] (an AndroidX ComponentActivity) rather than a plain
+ * FlutterActivity so it can call AndroidX's [enableEdgeToEdge], which is what
+ * Google Play asks apps targeting Android 15 to do for older Android versions.
+ */
+class MainActivity : FlutterFragmentActivity() {
     /** Google Play in-app updates. See [AppUpdateBridge]. */
     private var appUpdate: AppUpdateBridge? = null
 
@@ -24,6 +32,15 @@ class MainActivity : FlutterActivity() {
     private var proximityLock: PowerManager.WakeLock? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Edge to edge on every Android version, the way Play recommends: the app
+        // draws behind transparent bars and each screen picks its icon colour
+        // (SystemUiMode.edgeToEdge in main.dart). Before super.onCreate so the
+        // first frame is already laid out that way. The contrast scrim this turns
+        // on for gesture-less navigation is switched off again below.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
 
         if (isCallAccept(intent)) showOverLockScreen(true)
