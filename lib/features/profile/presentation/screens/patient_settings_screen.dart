@@ -175,11 +175,8 @@ class _Body extends StatelessWidget {
   }
 }
 
-/// Where the rest of the settings are, and why they are not here.
-///
-/// A screen with a few switches invites the question "is that all?". Saying
-/// what lives elsewhere — the phone number that is the account's identity, the
-/// medical record — is cheaper than a support conversation.
+/// One line of reassurance at the foot of Settings: the patient's data is
+/// private.
 class _PrivacyNote extends StatelessWidget {
   const _PrivacyNote();
 
@@ -196,7 +193,6 @@ class _PrivacyNote extends StatelessWidget {
         border: Border.all(color: AppColors.border, width: sizing.hairline),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
             width: sizing.r(36),
@@ -213,26 +209,9 @@ class _PrivacyNote extends StatelessWidget {
           ),
           SizedBox(width: sizing.spacingSm),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('Your data stays private'),
-                  style: sizing.text.cardTitle,
-                ),
-                SizedBox(height: sizing.spacingXxs),
-                Text(
-                  tr(
-                    'Edit your name and details from your profile, and your '
-                    'reports from Medical Records. Your phone number is your '
-                    'sign-in and cannot be changed here.',
-                  ),
-                  style: sizing.text.metaLabel.copyWith(
-                    color: AppColors.textSecondary,
-                    height: 1.4,
-                  ),
-                ),
-              ],
+            child: Text(
+              tr('Your data is private'),
+              style: sizing.text.cardTitle,
             ),
           ),
         ],

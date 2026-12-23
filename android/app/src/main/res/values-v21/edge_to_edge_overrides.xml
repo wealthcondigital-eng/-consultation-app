@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- See values/edge_to_edge_overrides.xml. In values-v21 because that is where
+     the library declares it: an override only replaces a resource with the same
+     qualifier.
+
+     AndroidX Credentials' invisible hand-off activity (credentials-play-services-
+     auth). Same items as the library's, minus android:statusBarColor - the
+     window is transparent and gone in a moment, so nothing visible changes. -->
+<resources>
+    <style name="Theme.Hidden" parent="@android:style/Theme.DeviceDefault">
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+    </style>
+</resources>

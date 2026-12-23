@@ -455,9 +455,9 @@ const Map<String, String> hiCoreHome = {
   'Make the app work your way': 'ऐप को अपने हिसाब से चलाएँ',
   '{on} of {total} notifications on': '{total} में से {on} नोटिफ़िकेशन चालू',
   'Preferences': 'पसंद',
-  'Your data stays private': 'आपका डेटा निजी रहता है',
-  'Edit your name and details from your profile, and your reports from Medical Records. Your phone number is your sign-in and cannot be changed here.':
-      'अपना नाम और विवरण प्रोफ़ाइल से, और रिपोर्ट मेडिकल रिकॉर्ड से बदलें। आपका फ़ोन नंबर ही आपका साइन-इन है और इसे यहाँ बदला नहीं जा सकता।',
+  'Your data is private': 'आपका डेटा निजी है',
+  'Verified doctors, ready when you are.': 'सत्यापित डॉक्टर, जब आप तैयार हों।',
+  'Your practice today': 'आज आपकी प्रैक्टिस',
   'Notifications, language and appearance': 'नोटिफ़िकेशन, भाषा और थीम',
   'Help & Legal': 'मदद और कानूनी जानकारी',
   'Email us, or the grievance officer': 'हमें या शिकायत अधिकारी को ईमेल करें',

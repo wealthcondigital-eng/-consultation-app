@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../app/router/app_routes.dart';
+import '../../../../core/widgets/status_bar_area.dart';
 import '../../../../core/l10n/tr.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/media/profile_photo_picker.dart';
@@ -32,16 +33,24 @@ class DoctorProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final barStyle = AppColors.overlayOnCanvas.copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: AppColors.canvas,
+      systemNavigationBarIconBrightness: AppColors.navIconBrightness,
+    );
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: AppColors.overlayOnCanvas.copyWith(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: AppColors.canvas,
-        systemNavigationBarIconBrightness: AppColors.navIconBrightness,
-      ),
+      value: barStyle,
       child: ResponsivePage(
         backgroundColor: AppColors.canvas,
         scrollable: false,
-        child: DoctorProfileView(),
+        // The aurora header reaches the top of the display.
+        underStatusBar: true,
+        child: StatusBarArea(
+          underHeader: true,
+          style: barStyle,
+          child: const DoctorProfileView(),
+        ),
       ),
     );
   }

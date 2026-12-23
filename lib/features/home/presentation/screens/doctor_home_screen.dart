@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../app/router/app_routes.dart';
+import '../../../../core/widgets/status_bar_area.dart';
 import '../../../../core/device/call_device.dart';
 import '../../../../core/device/call_permissions.dart';
 import '../../../../core/di/service_locator.dart';
@@ -288,6 +289,12 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final barStyle = AppColors.overlayOnCanvas.copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: AppColors.surface,
+      systemNavigationBarIconBrightness: AppColors.navIconBrightness,
+    );
+
     // Nothing behind this screen, so the back gesture would close the
     // app outright — see [ExitConfirmation]. From another tab, back lands on
     // the dashboard first; only there does it ask to close.
@@ -298,13 +305,13 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
         return true;
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: AppColors.overlayOnCanvas.copyWith(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: AppColors.surface,
-          systemNavigationBarIconBrightness: AppColors.navIconBrightness,
-        ),
+        value: barStyle,
         child: ResponsivePage(
           backgroundColor: AppColors.canvas,
+          // Home and Profile open on an aurora header that reaches the top of
+          // the display; the other tabs, and the call banner, keep clear of
+          // the bar themselves.
+          underStatusBar: true,
           // The body scrolls itself so the nav bar can stay pinned below it.
           scrollable: false,
           child: Column(
@@ -320,11 +327,14 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                     return const SizedBox.shrink();
                   }
 
-                  return IncomingCallBanner(
-                    consultation: consultation,
-                    isBusy: _incoming.isAnswering,
-                    onAccept: _incoming.accept,
-                    onDecline: _incoming.decline,
+                  return SafeArea(
+                    bottom: false,
+                    child: IncomingCallBanner(
+                      consultation: consultation,
+                      isBusy: _incoming.isAnswering,
+                      onAccept: _incoming.accept,
+                      onDecline: _incoming.decline,
+                    ),
                   );
                 },
               ),
@@ -335,19 +345,41 @@ class _DoctorHomeScreenState extends State<DoctorHomeScreen> {
                   bar: DoctorNavBar(current: _tab, onSelected: _selectTab),
                   // Each tab is a body rather than a pushed route, so the nav bar
                   // stays put — these are destinations, not detours.
-                  body: switch (_tab) {
-                    DoctorTab.home => _Dashboard(
-                      controller: _controller,
-                      readiness: _readiness,
-                      onTogglePresence: _togglePresence,
-                      onOpenRingSetup: _openRingSetup,
-                      onStartAppointment: _startAppointment,
-                      onOpenProfile: () => _selectTab(DoctorTab.profile),
-                    ),
-                    DoctorTab.patients => const DoctorPatientsView(),
-                    DoctorTab.earnings => const DoctorEarningsView(),
-                    DoctorTab.profile => const DoctorProfileView(),
-                  },
+                  body: ListenableBuilder(
+                    listenable: _incoming,
+                    builder: (context, _) {
+                      // With the banner up, it has taken the status bar and
+                      // the tab below starts under it, not under the bar.
+                      final bannerUp =
+                          _incoming.incoming != null && _incoming.hasIncoming;
+
+                      return MediaQuery.removePadding(
+                        context: context,
+                        removeTop: bannerUp,
+                        child: StatusBarArea(
+                          underHeader:
+                              !bannerUp &&
+                              (_tab == DoctorTab.home ||
+                                  _tab == DoctorTab.profile),
+                          style: barStyle,
+                          child: switch (_tab) {
+                            DoctorTab.home => _Dashboard(
+                              controller: _controller,
+                              readiness: _readiness,
+                              onTogglePresence: _togglePresence,
+                              onOpenRingSetup: _openRingSetup,
+                              onStartAppointment: _startAppointment,
+                              onOpenProfile: () =>
+                                  _selectTab(DoctorTab.profile),
+                            ),
+                            DoctorTab.patients => const DoctorPatientsView(),
+                            DoctorTab.earnings => const DoctorEarningsView(),
+                            DoctorTab.profile => const DoctorProfileView(),
+                          },
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
               // Raises the update sheet once per launch; draws nothing.

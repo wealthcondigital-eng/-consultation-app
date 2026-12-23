@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../app/router/app_routes.dart';
+import '../../../../core/widgets/status_bar_area.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/responsive/app_sizing.dart';
@@ -173,6 +174,12 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final barStyle = AppColors.overlayOnCanvas.copyWith(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: AppColors.surface,
+      systemNavigationBarIconBrightness: AppColors.navIconBrightness,
+    );
+
     // Nothing behind this screen, so the back gesture would close the
     // app outright — see [ExitConfirmation]. From another tab, back lands on
     // the dashboard first; only there does it ask to close.
@@ -183,13 +190,12 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
         return true;
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: AppColors.overlayOnCanvas.copyWith(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: AppColors.surface,
-          systemNavigationBarIconBrightness: AppColors.navIconBrightness,
-        ),
+        value: barStyle,
         child: ResponsivePage(
           backgroundColor: AppColors.canvas,
+          // Home and Profile open on an aurora header that reaches the top of
+          // the display; Appointments keeps clear of the bar itself.
+          underStatusBar: true,
           // The body scrolls itself so the nav bar can stay pinned below it.
           scrollable: false,
           // The page runs under the glass nav bar rather than stopping above
@@ -201,25 +207,29 @@ class _PatientHomeScreenState extends State<PatientHomeScreen> {
                 Expanded(
                   // Each tab is a body rather than a pushed route, so the nav bar
                   // stays visible and the patient keeps their bearings.
-                  child: switch (_tab) {
-                    PatientTab.home => _HomeBody(
-                      controller: _controller,
-                      search: _search,
-                      isJoining: _isJoining,
-                      isCancelling: _isCancelling,
-                      onRejoin: _rejoin,
-                      onCancelSearch: _cancelSearch,
-                      onOpenSearchResults: _openSearchResults,
-                      onRetrySearch: _retrySearch,
-                      onOpenProfile: () => _selectTab(PatientTab.profile),
-                      onSeeAppointments: () =>
-                          _selectTab(PatientTab.appointments),
-                    ),
-                    PatientTab.appointments => const AppointmentsView(
-                      audience: AppointmentAudience.patient,
-                    ),
-                    PatientTab.profile => const PatientProfileView(),
-                  },
+                  child: StatusBarArea(
+                    underHeader: _tab != PatientTab.appointments,
+                    style: barStyle,
+                    child: switch (_tab) {
+                      PatientTab.home => _HomeBody(
+                        controller: _controller,
+                        search: _search,
+                        isJoining: _isJoining,
+                        isCancelling: _isCancelling,
+                        onRejoin: _rejoin,
+                        onCancelSearch: _cancelSearch,
+                        onOpenSearchResults: _openSearchResults,
+                        onRetrySearch: _retrySearch,
+                        onOpenProfile: () => _selectTab(PatientTab.profile),
+                        onSeeAppointments: () =>
+                            _selectTab(PatientTab.appointments),
+                      ),
+                      PatientTab.appointments => const AppointmentsView(
+                        audience: AppointmentAudience.patient,
+                      ),
+                      PatientTab.profile => const PatientProfileView(),
+                    },
+                  ),
                 ),
                 // Raises the update sheet once per launch; draws nothing.
                 const AppUpdatePrompter(),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/format/app_date_format.dart';
 import '../../../../core/responsive/app_sizing.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/remote_avatar.dart';
 import '../../../notifications/presentation/widgets/notification_bell.dart';
 import '../../../../core/l10n/tr.dart';
@@ -86,24 +87,35 @@ class DoctorGreetingHeader extends StatelessWidget {
                 const NotificationBell(),
               ],
             ),
-            SizedBox(height: sizing.spacingMd),
-            Wrap(
-              spacing: sizing.spacingXs,
-              runSpacing: sizing.spacingXs,
-              children: [
-                if (speciality.trim().isNotEmpty)
-                  AuroraChip(
-                    icon: Icons.medical_services_rounded,
-                    label: tr(speciality.trim()),
-                  ),
-                AuroraChip(
-                  icon: Icons.calendar_today_rounded,
-                  label:
-                      '${AppDateFormat.weekdayShort(time)}, '
-                      '${AppDateFormat.dayMonth(time)}',
-                ),
-              ],
+            SizedBox(height: sizing.spacingLg),
+            AuroraDateLine(
+              label:
+                  '${AppDateFormat.weekdayShort(time)}, '
+                  '${AppDateFormat.dayMonth(time)}',
             ),
+            SizedBox(height: sizing.spacingXs),
+            Text(
+              tr('Your practice today'),
+              style: sizing.text.headline.copyWith(
+                color: AppColors.onBrand,
+                fontSize: sizing.sp(24),
+                fontWeight: FontWeight.w800,
+                height: 1.15,
+                letterSpacing: -0.3,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (speciality.trim().isNotEmpty) ...[
+              SizedBox(height: sizing.spacingSm),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AuroraChip(
+                  icon: Icons.medical_services_rounded,
+                  label: tr(speciality.trim()),
+                ),
+              ),
+            ],
           ],
         ),
       ),

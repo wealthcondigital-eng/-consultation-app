@@ -62,9 +62,8 @@ class PatientGreetingHeader extends StatelessWidget {
     final hasName = name != null && name.isNotEmpty;
     final search = onSearch;
 
-    // The same build as the doctor's header — capsule and bell, a row of
-    // chips, then the wave — with the patient's question and the search under
-    // the chips.
+    // The same build as the doctor's header — capsule and bell, the day, then
+    // the wave — with the patient's question and the search under the day.
     return AuroraBackdrop(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
@@ -94,32 +93,36 @@ class PatientGreetingHeader extends StatelessWidget {
                 const NotificationBell(),
               ],
             ),
-            SizedBox(height: sizing.spacingMd),
-            Wrap(
-              spacing: sizing.spacingXs,
-              runSpacing: sizing.spacingXs,
-              children: [
-                AuroraChip(
-                  icon: Icons.calendar_today_rounded,
-                  label:
-                      '${AppDateFormat.weekdayShort(time)}, '
-                      '${AppDateFormat.dayMonth(time)}',
-                ),
-              ],
+            SizedBox(height: sizing.spacingLg),
+            AuroraDateLine(
+              label:
+                  '${AppDateFormat.weekdayShort(time)}, '
+                  '${AppDateFormat.dayMonth(time)}',
             ),
-            SizedBox(height: sizing.spacingMd),
+            SizedBox(height: sizing.spacingXs),
             Text(
               tr('How can we help you today?'),
-              style: sizing.text.navTitle.copyWith(
+              style: sizing.text.headline.copyWith(
                 color: AppColors.onBrand,
+                fontSize: sizing.sp(26),
                 fontWeight: FontWeight.w800,
-                height: 1.2,
+                height: 1.15,
+                letterSpacing: -0.3,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            SizedBox(height: sizing.spacingXs),
+            Text(
+              tr('Verified doctors, ready when you are.'),
+              style: sizing.text.cardSubtitle.copyWith(
+                color: AppColors.onBrand.withValues(alpha: 0.82),
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             if (search != null) ...[
-              SizedBox(height: sizing.spacingSm),
+              SizedBox(height: sizing.spacingMd),
               _SearchBar(onTap: search),
             ],
           ],

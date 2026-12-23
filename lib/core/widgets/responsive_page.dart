@@ -18,6 +18,7 @@ class ResponsivePage extends StatelessWidget {
     required this.child,
     this.backgroundColor,
     this.scrollable = true,
+    this.underStatusBar = false,
   });
 
   final Widget child;
@@ -28,6 +29,13 @@ class ResponsivePage extends StatelessWidget {
   /// Set false for screens that manage their own scrolling (e.g. a ListView).
   final bool scrollable;
 
+  /// Lets the page run up behind the status bar, for screens whose top is a
+  /// coloured header that should reach the very top of the display. The
+  /// status bar's height is then left in [MediaQuery.paddingOf] for the
+  /// header to pad itself by; anything else at the top must keep clear of it
+  /// with its own [SafeArea].
+  final bool underStatusBar;
+
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
@@ -35,6 +43,7 @@ class ResponsivePage extends StatelessWidget {
     return Scaffold(
       backgroundColor: backgroundColor ?? AppColors.surface,
       body: SafeArea(
+        top: !underStatusBar,
         child: Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: sizing.contentMaxWidth),

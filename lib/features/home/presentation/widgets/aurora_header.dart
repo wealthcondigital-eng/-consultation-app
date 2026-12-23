@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/responsive/app_sizing.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/remote_avatar.dart';
+import '../../../../core/widgets/status_bar_area.dart';
 import '../../../../core/l10n/tr.dart';
 import 'waving_hand.dart';
 
@@ -30,53 +31,66 @@ class AuroraBackdrop extends StatelessWidget {
     // makes the glows read as light. The page under it still follows the
     // theme.
 
-    return ClipPath(
-      clipper: _WaveClipper(depth: depth),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              AppPalette.dark.gradientStart,
-              AppPalette.dark.gradientEnd,
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+    // Tells the status bar while it is under the solid part of the header,
+    // so the bar can turn canvas-coloured once it has scrolled away.
+    return StatusBarArea.trackHeader(
+      overlap: depth,
+      child: ClipPath(
+        clipper: _WaveClipper(depth: depth),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                AppPalette.dark.gradientStart,
+                AppPalette.dark.gradientEnd,
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
           ),
-        ),
-        child: Stack(
-          children: [
-            // The glows. Positioned past the edges so only their soft
-            // falloff shows, never a circle's rim.
-            _Glow(
-              right: -sizing.r(90),
-              top: -sizing.r(110),
-              size: sizing.r(300),
-              color: const Color(0xFF5EE6C8),
-              opacity: 0.30,
-            ),
-            _Glow(
-              left: -sizing.r(120),
-              bottom: -sizing.r(140),
-              size: sizing.r(320),
-              color: const Color(0xFF38BDF8),
-              opacity: 0.20,
-            ),
-            _Glow(
-              left: sizing.r(120),
-              top: -sizing.r(60),
-              size: sizing.r(200),
-              color: const Color(0xFF9B8CFF),
-              opacity: 0.16,
-            ),
-            const Positioned.fill(
-              child: IgnorePointer(child: CustomPaint(painter: _DotsPainter())),
-            ),
-            Padding(
-              // Room for the wave, so nothing is cut by it.
-              padding: EdgeInsets.only(bottom: depth),
-              child: child,
-            ),
-          ],
+          child: Stack(
+            children: [
+              // The glows. Positioned past the edges so only their soft
+              // falloff shows, never a circle's rim.
+              _Glow(
+                right: -sizing.r(90),
+                top: -sizing.r(110),
+                size: sizing.r(300),
+                color: const Color(0xFF5EE6C8),
+                opacity: 0.30,
+              ),
+              _Glow(
+                left: -sizing.r(120),
+                bottom: -sizing.r(140),
+                size: sizing.r(320),
+                color: const Color(0xFF38BDF8),
+                opacity: 0.20,
+              ),
+              _Glow(
+                left: sizing.r(120),
+                top: -sizing.r(60),
+                size: sizing.r(200),
+                color: const Color(0xFF9B8CFF),
+                opacity: 0.16,
+              ),
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: _DotsPainter()),
+                ),
+              ),
+              Padding(
+                // Room for the wave, so nothing is cut by it. On a page that runs
+                // up behind the status bar the aurora reaches the top of the
+                // display and its content starts under the bar; elsewhere a
+                // SafeArea has already taken the inset and this is zero.
+                padding: EdgeInsets.only(
+                  top: MediaQuery.paddingOf(context).top,
+                  bottom: depth,
+                ),
+                child: child,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -173,8 +187,9 @@ class _WaveClipper extends CustomClipper<Path> {
   bool shouldReclip(_WaveClipper old) => old.depth != depth;
 }
 
-/// Who is signed in, as one frosted capsule: photo, greeting and name. The
-/// whole capsule is the way into the profile.
+/// Who is signed in: a ringed photo with the greeting and name beside it,
+/// set straight on the aurora with no container around them. The whole group
+/// is the way into the profile.
 class IdentityCapsule extends StatelessWidget {
   const IdentityCapsule({
     super.key,
@@ -200,8 +215,9 @@ class IdentityCapsule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
-    final avatar = sizing.r(40);
-    final radius = BorderRadius.circular(sizing.radiusPill);
+    final avatar = sizing.r(46);
+    final ring = sizing.r(2.5);
+    final radius = BorderRadius.circular(sizing.radiusLg);
 
     return Semantics(
       button: true,
@@ -214,17 +230,12 @@ class IdentityCapsule extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
-          child: Container(
+          child: Padding(
             padding: EdgeInsetsDirectional.fromSTEB(
+              0,
               sizing.r(4),
+              sizing.spacingSm,
               sizing.r(4),
-              sizing.spacingMd,
-              sizing.r(4),
-            ),
-            decoration: BoxDecoration(
-              color: AppColors.onBrandSurface,
-              borderRadius: radius,
-              border: Border.all(color: AppColors.onBrandBorder),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -232,26 +243,34 @@ class IdentityCapsule extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    switch (initials) {
-                      final initials? when initials != '?' => RemoteAvatar(
-                        path: photoPath,
-                        initials: initials,
-                        size: avatar,
+                    // A soft white ring lifts the photo off the dark teal.
+                    Container(
+                      padding: EdgeInsets.all(ring),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.35),
                       ),
-                      _ => Container(
-                        width: avatar,
-                        height: avatar,
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          shape: BoxShape.circle,
+                      child: switch (initials) {
+                        final initials? when initials != '?' => RemoteAvatar(
+                          path: photoPath,
+                          initials: initials,
+                          size: avatar,
                         ),
-                        child: Icon(
-                          Icons.person_rounded,
-                          size: sizing.iconMd,
-                          color: AppColors.primary,
+                        _ => Container(
+                          width: avatar,
+                          height: avatar,
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: sizing.iconMd,
+                            color: AppColors.primary,
+                          ),
                         ),
-                      ),
-                    },
+                      },
+                    ),
                     if (isOnline case final online?)
                       Positioned(
                         right: -sizing.r(1),
@@ -274,7 +293,7 @@ class IdentityCapsule extends StatelessWidget {
                       ),
                   ],
                 ),
-                SizedBox(width: sizing.spacingSm),
+                SizedBox(width: sizing.spacingSm + sizing.r(2)),
                 Flexible(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -293,7 +312,7 @@ class IdentityCapsule extends StatelessWidget {
                         style: sizing.text.metaLabel.copyWith(
                           color: AppColors.onBrandMuted,
                           fontWeight: FontWeight.w600,
-                          fontSize: sizing.sp(11),
+                          fontSize: sizing.sp(13),
                         ),
                         maxLines: 1,
                         semanticsLabel: greeting,
@@ -303,18 +322,14 @@ class IdentityCapsule extends StatelessWidget {
                         style: sizing.text.cardTitle.copyWith(
                           color: AppColors.onBrand,
                           fontWeight: FontWeight.w800,
+                          fontSize: sizing.sp(20),
+                          height: 1.2,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
-                ),
-                SizedBox(width: sizing.spacingXs),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: sizing.iconSm,
-                  color: AppColors.onBrandMuted,
                 ),
               ],
             ),
@@ -364,6 +379,30 @@ class AuroraChip extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Today's date as a quiet line on the aurora — `THU, 24 DEC` — rather than a
+/// chip: it is context, not something to tap, so it should not look like one.
+class AuroraDateLine extends StatelessWidget {
+  const AuroraDateLine({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final sizing = context.sizing;
+
+    return Text(
+      label.toUpperCase(),
+      style: sizing.text.metaLabel.copyWith(
+        color: AppColors.onBrand.withValues(alpha: 0.72),
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.2,
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }

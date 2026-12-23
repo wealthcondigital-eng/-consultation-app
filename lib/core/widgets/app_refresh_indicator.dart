@@ -35,7 +35,9 @@ class AppRefreshIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: onRefresh,
-      edgeOffset: edgeOffset,
+      // Below the status bar too, on a page that runs up behind it; zero
+      // everywhere a SafeArea has already taken the inset.
+      edgeOffset: edgeOffset + MediaQuery.paddingOf(context).top,
       // The deep teal, not `primary`: the spinner is drawn on a raised white
       // disc at about twenty logical pixels, and the lighter teal reads as grey
       // at that size.

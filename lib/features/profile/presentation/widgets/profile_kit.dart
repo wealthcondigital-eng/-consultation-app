@@ -26,6 +26,9 @@ class ProfileAuroraHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sizing = context.sizing;
+    // Zero unless the page runs up behind the status bar; then the band
+    // grows by the bar's height and the aurora pads the rest by it.
+    final statusBar = MediaQuery.paddingOf(context).top;
 
     return Stack(
       children: [
@@ -35,7 +38,7 @@ class ProfileAuroraHeader extends StatelessWidget {
           top: 0,
           left: 0,
           right: 0,
-          height: sizing.r(150),
+          height: sizing.r(150) + statusBar,
           child: AuroraBackdrop(
             waveDepth: sizing.r(26),
             child: const SizedBox.expand(),
@@ -44,7 +47,7 @@ class ProfileAuroraHeader extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(
             sizing.screenPaddingH,
-            sizing.spacingSm,
+            sizing.spacingSm + statusBar,
             sizing.screenPaddingH,
             0,
           ),

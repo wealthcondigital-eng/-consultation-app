@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Library themes, redefined without the bar-colour attributes Android 15
+     deprecates. Google Play reports android:statusBarColor (and its siblings)
+     set in any theme in the bundle as "Your app uses deprecated APIs or
+     parameters for edge-to-edge" - code rewrites (LegacyBarCalls) cannot reach
+     a resource. A style declared here with the same name replaces the
+     library's at merge time.
+
+     Razorpay's checkout window (com.razorpay CheckoutActivity). The same items
+     as the library's own, minus android:statusBarColor: on Android 15+ it was
+     ignored anyway, and below that the window keeps the system's bar colour. -->
+<resources>
+    <style name="CheckoutTheme">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+</resources>
