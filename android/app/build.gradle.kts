@@ -65,6 +65,9 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // Flutter adds its own rules; these keep what Play's edge-to-edge
+            // check needs to find. See proguard-rules.pro.
+            proguardFiles("proguard-rules.pro")
         }
     }
 }
